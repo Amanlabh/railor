@@ -11,9 +11,9 @@ import styles from "./featured-providers.module.css";
 
 const FILTERS: Array<"All" | Audience> = ["All", "Personal", "Freelancers", "Business"];
 const PROFILE: Record<Audience, string> = {
-  Personal: "profile=personal&country=IN&direction=receive&purpose=personal",
-  Freelancers: "profile=freelancer&country=IN&direction=receive&purpose=services",
-  Business: "profile=business&country=IN&direction=receive&purpose=services",
+  Personal: "profile=personal&purpose=personal",
+  Freelancers: "profile=freelancer&purpose=services",
+  Business: "profile=business&purpose=services",
 };
 
 /** Well-known providers with who they serve, a price check for that audience, and their own site. */
@@ -44,7 +44,7 @@ export function FeaturedProviders() {
               </div>
               <p>{provider.summary}</p>
               <div className={styles.actions}>
-                <Link href={`/app/prices?from=USD&to=INR&amount=1000&market=1&${PROFILE[audience]}`} className={`${styles.primary} press`}>Compare prices<ArrowRight size={15} aria-hidden /></Link>
+                <Link href={`/app/prices?market=1&${PROFILE[audience]}`} className={`${styles.primary} press`}>Compare prices<ArrowRight size={15} aria-hidden /></Link>
                 {site ? <a href={site} target="_blank" rel="noreferrer noopener" className={styles.secondary}>Website<ArrowUpRight size={14} aria-hidden /></a> : null}
               </div>
             </li>

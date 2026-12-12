@@ -6,24 +6,23 @@ import { COUNTRY_PAGE_COUNT } from "../../../lib/coverage-counts";
 
 export const metadata = pageMetadata({
   title: "About Railor",
-  description: `What is Railor (railor.xyz)? A price comparison for international money transfers and stablecoin cash-outs: fees, exchange rates and what actually arrives, across ${COUNTRY_PAGE_COUNT} countries.`,
+  description: `Railor compares international money transfers across ${COUNTRY_PAGE_COUNT} countries. See how it checks fees, exchange rates and the amount your recipient gets.`,
   path: "/company",
 });
 
 export default function CompanyPage() {
   return (
     <div className="flex max-w-3xl flex-col gap-8">
-      <PageHeader eyebrow="What is Railor?" title="Railor compares what it really costs to send money abroad, and shows you the cheapest way.">
+      <PageHeader eyebrow="What is Railor?" title="Railor compares the cost of sending money abroad.">
         <p>
-          Railor (railor.xyz) is a price comparison for international money transfers and
-          stablecoin cash-outs. Banks, transfer apps and exchanges each charge a fee and add their
-          own margin to the exchange rate. Railor puts them side by side, so you see the fee, the
-          rate and what actually arrives before you send. Think of it as Skyscanner for money.
+          Railor is a free international money transfer comparison tool. It tracks more than 400 providers
+          worldwide. Enter your amount and currencies to compare banks, transfer apps and stablecoin routes.
+          The options you see depend on the countries, amount and type of payment.
         </p>
         <p>
-          Every price shows where it came from and when it was checked. Railor isn’t a bank or a
-          payment provider and never holds your money; you finish the transfer with the provider
-          you choose.
+          <Link href="/docs/pricing">Price sources</Link> include live quotes, published fees and dated estimates.
+          Freelancers can check invoice payouts. <Link href="/business">Business teams</Link> can compare
+          payroll costs by employee and reconcile payouts against bank statements.
         </p>
         <p>{NAME_DISAMBIGUATION}</p>
       </PageHeader>

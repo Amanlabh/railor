@@ -8,11 +8,11 @@ type ProfileId = "personal" | "freelancer" | "business";
 const PROFILES: Record<ProfileId, { label: string; line: string; cta: string; href: string; icon: LucideIcon }> = {
   personal: {
     label: "Personal", line: "Send money home", cta: "Compare transfers", icon: Heart,
-    href: "/app/prices?from=USD&to=INR&amount=1000&market=1&profile=personal&country=IN&direction=receive&purpose=personal",
+    href: "/app/prices?market=1&profile=personal&purpose=personal",
   },
   freelancer: {
     label: "Freelancers", line: "Get paid abroad", cta: "Ways to get paid", icon: Laptop,
-    href: "/app/prices?from=USD&to=INR&amount=1000&market=1&profile=freelancer&country=IN&direction=receive&purpose=services",
+    href: "/app/prices?market=1&profile=freelancer&purpose=services",
   },
   business: {
     label: "Business", line: "Payroll and audits", cta: "Railor for teams", icon: Briefcase,

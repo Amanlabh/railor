@@ -17,8 +17,8 @@ type Rail = { id: string; label: string; icon: LucideIcon; companies: Company[];
 
 /** Providers with a full public profile; the rest open their price in the comparison. */
 const PROFILES = new Set(["wise", "moneygram", "airwallex", "payoneer", "skydo", "xflow", "payglocal"]);
-const sendPrice = (slug: string) => `/app/prices?from=USD&to=INR&amount=1000&provider=${slug}`;
-const receivePrice = (slug: string) => `/app/prices?from=USD&to=INR&amount=1000&profile=business&country=IN&direction=receive&purpose=services&provider=${slug}`;
+const sendPrice = (slug: string) => `/app/prices?provider=${slug}`;
+const receivePrice = (slug: string) => `/app/prices?profile=business&purpose=services&provider=${slug}`;
 const profileOr = (fallback: (slug: string) => string) => (slug: string) => (PROFILES.has(slug) ? `/providers/${slug}` : fallback(slug));
 
 const c = (slug: string, name: string): Company => ({ slug, name });

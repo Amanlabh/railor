@@ -33,6 +33,8 @@ export function DevelopersSection() {
 }
 
 const FAQS: Array<{ q: string; a: React.ReactNode }> = [
+  { q: "What is Railor?", a: <>Railor is an international money transfer comparison tool. Enter your amount and currencies to compare fees, exchange rates, delivery times and the estimated payout for each available provider. <Link href="/company">About Railor</Link>.</> },
+  { q: "Can Railor compare payroll costs across countries?", a: <>Yes. Teams with business access can upload a payroll spreadsheet or payslips to compare estimated costs and local payouts for each employee. They can also match provider reports to bank statements. <Link href="/business#payroll">See payroll pricing and payment audits</Link>.</> },
   { q: "Is Railor free?", a: <>Yes. Prices are free to see with a free Railor account — no card needed. Your free account also includes up to 3 saved routes, a monitored route and {PLAN_LIMITS.free.apiRequests} API requests a month.</> },
   { q: "Does Railor send the money?", a: <>No. Railor never holds your money — you send with the provider you choose, and Railor shows you which option is best and why.</> },
   { q: "Where do the prices come from?", a: <>Live public quotes from providers, their published fee schedules, and dated consumer estimates from comparison feeds. Each price is labelled with its source. <Link href="/docs/pricing#sources">Read how prices work</Link>.</> },

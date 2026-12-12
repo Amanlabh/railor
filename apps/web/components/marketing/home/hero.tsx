@@ -1,3 +1,4 @@
+import { COUNTRY_PAGE_COUNT, CURRENCY_COUNT } from "../../../lib/coverage-counts";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
@@ -46,12 +47,12 @@ export function HomeHero({
               </Link>
 
               <h1 id="home-title" className={styles.title}>
-                <span>Skyscanner for global transfers.</span>
-                <span className={styles.titleSub}>No hidden fees. No guesswork. Just the best route.</span>
+                <span>Compare transfers with Railor.</span>
+                <span className={styles.titleSub}>See how much arrives after fees.</span>
               </h1>
 
               <p className={styles.lead}>
-                Compare USD to INR and other routes: exchange rates, fees and what actually arrives across banks, transfer apps and stablecoin rails, all from one place.
+                Compare international money transfers across banks, apps and stablecoin providers. Explore {CURRENCY_COUNT} currencies and {COUNTRY_PAGE_COUNT} countries.
               </p>
 
               <div className={styles.actions}>

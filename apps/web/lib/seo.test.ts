@@ -16,6 +16,15 @@ describe("canonical URLs", () => {
     }
   });
 
+  it("links the Railor site, comparison tool and publisher using stable IDs", () => {
+    const site = websiteJsonLd();
+    const tool = webApplicationJsonLd();
+    expect(site.about["@id"]).toBe(tool["@id"]);
+    expect(tool.publisher["@id"]).toBe(organizationJsonLd()["@id"]);
+    expect(tool.description).toContain("Railor is a free international money transfer comparison tool");
+    expect(tool.featureList).toContain("Multi-country payroll pricing");
+  });
+
   it("never carries a query string, fragment or double slash", () => {
     expect(absoluteUrl("/prices?from=USD#top")).toMatch(/\/prices$/);
     expect(absoluteUrl("/")).not.toMatch(/\/$/);

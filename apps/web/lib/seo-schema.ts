@@ -38,6 +38,7 @@ export function websiteJsonLd() {
     name: SITE_NAME,
     url: siteOrigin(),
     description: SITE_DESCRIPTION,
+    about: { "@id": `${siteOrigin()}/#application` },
     inLanguage: "en",
     publisher: { "@id": `${siteOrigin()}/#organization` },
   };
@@ -48,12 +49,14 @@ export function webApplicationJsonLd() {
   return {
     "@context": CONTEXT,
     "@type": "WebApplication",
+    "@id": `${siteOrigin()}/#application`,
     name: SITE_NAME,
     url: siteOrigin(),
     applicationCategory: "FinanceApplication",
     keywords: PRODUCT_TERMS.join(", "),
     operatingSystem: "Any (web browser)",
-    description: "Compare exchange rates, fees and what actually arrives across banks, transfer apps and stablecoin rails.",
+    description: SITE_DESCRIPTION,
+    featureList: ["International money transfer comparison", "Invoice payout checks", "Multi-country payroll pricing", "Payment reconciliation"],
     publisher: { "@id": `${siteOrigin()}/#organization` },
   };
 }
