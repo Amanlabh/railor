@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { contextForDirection, contextForPair, countryCurrency, CURRENCY_HOME_COUNTRY, defaultAmountForCurrency, pairForSender, presetsForCurrency } from "../../lib/price-destination";
-import { DirectionSwitch } from "../price/direction-switch";
+import { ArrowDownToLine, ArrowUpFromLine, Building2, Laptop, SlidersHorizontal, UserRound } from "lucide-react";
 
 import { PairActions, SavedPairsStrip, TransferBookmarkButton } from "../price/pair-actions";
 import { RelatedGuides } from "../marketing/guides/related-guides";
@@ -14,7 +14,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowDownUp, ArrowLeftRight, ArrowUpRight, ChevronDown, Info, LoaderCircle, LockKeyhole, RefreshCw, Search, ShieldCheck, TriangleAlert } from "lucide-react";
 import type { CustomerContext, PriceBasis, PriceCheckResult, PriceRow, RowWebCheck } from "@railor/core";
-import { ProfileGlassSwitch } from "../ui/liquid-glass";
 import { Flag, cn, type PickerOption } from "@railor/ui";
 import { fallbackFill } from "../marketing/logo-fallback";
 import { ProviderLogo } from "./provider-logo";
@@ -25,7 +24,7 @@ import { PriceProviderBrowser, type ProviderQuoteAdvice } from "./price-provider
 import { providerLink, providerSite } from "../../lib/provider-sites";
 import { AmountInput, QuoteAmount, RollingCost, RollingNumber, RollingRate } from "../price/animated-amount";
 import { CurrencyPicker } from "../price/currency-picker";
-import { CardPricingComingSoon, PayMethodSelect } from "../price/pay-method-select";
+import { CardPricingComingSoon } from "../price/pay-method-select";
 import { contextParams, priceResponseMatches } from "../../lib/price-response";
 import { isCashFirstProvider, priceRowKey, providerIdentity } from "../../lib/price-display";
 import { deliveryMinutes, hasMissingFee, isFxOnlyReference } from "../../lib/price-sort";
@@ -565,61 +564,43 @@ export function SwapQuote({ mode, basePath, currencies, initial, initialResult, 
       <section className="price-surface p-2.5 sm:p-4" aria-label="Price comparison">
         <div className="relative z-10 flex flex-col gap-1.5 sm:gap-2">
           {savedPairs ? <SavedPairsStrip saved={saved} active={picked && bookmark ? bookmark : transfer} onSaved={setSaved} /> : null}
-          {!cardComingSoon && <div className="flex flex-wrap items-center justify-end gap-2 px-1">
-            <div className="flex shrink-0 items-center gap-1">
-              <button
-                type="button"
-                aria-pressed={market}
-                onClick={() => setMarket((m) => !m)}
-                title="Add consumer prices collected by Wise's comparison feed"
-                className={cn("whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold transition sm:px-2.5 sm:py-1 sm:text-[13px]", market ? "border-[var(--color-orange)]/40 bg-[var(--color-lavender)] text-[var(--color-orange-deep)]" : "border-[var(--color-line-strong)] text-[var(--color-muted)] hover:text-[var(--color-ink)]")}
-              >
-                {market ? "Market estimates on" : "+ Market estimates"}
-              </button>
-              <RefreshRing elapsed={elapsed} loading={loading} onClick={() => void load()} />
-            </div>
-          </div>}
-
-          <div className="px-0.5 py-0 sm:px-1 sm:py-1">
-            <ProfileGlassSwitch
-              surface="light"
-              value={context.profile === "sole_proprietor" ? "freelancer" : (context.profile as "personal" | "freelancer" | "business")}
-              onChange={(next) =>
-                setContext((c) => ({
-                  ...c,
-                  profile: next,
-                  purpose: next === "personal" ? "personal" : c.purpose === "personal" ? "services" : c.purpose,
-                  paymentMethod:
-                    c.direction === "receive"
-                      ? next === "personal"
-                        ? "transfer_service"
-                        : c.paymentMethod && c.paymentMethod !== "transfer_service"
-                          ? c.paymentMethod
-                          : "local_bank"
-                      : undefined,
-                }))
-              }
-              ariaLabel={context.direction === "receive" ? "I’m receiving as" : "I’m sending as"}
-            />
-            {!contextCurrent && !cardComingSoon ? <span role="status" className="sr-only">Checking this profile…</span> : null}
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-1 pb-1">
-            <DirectionSwitch
-              value={context.direction}
-              onChange={chooseDirection}
-              destinationLabel={senderCountryName(CURRENCY_HOME_COUNTRY[to.toUpperCase()] ?? context.country)}
-            />
-            {context.direction === "receive" ? (
-              <div className="hidden md:block">
-                <PayMethodSelect
-                  cardComingSoon
-                  value={context.paymentMethod ?? (context.profile === "personal" ? "transfer_service" : "local_bank")}
-                  onChange={(paymentMethod) => setContext((c) => ({ ...c, paymentMethod }))}
-                  label={context.profile === "personal" ? "Sender pays by" : "Client pays by"}
-                />
+          <div className={styles.quoteControls}>
+            <label>
+              {context.profile === "business" ? <Building2 /> : context.profile === "personal" ? <UserRound /> : <Laptop />}
+              <select aria-label="Profile" value={context.profile === "sole_proprietor" ? "freelancer" : context.profile}
+                onChange={e => {
+                  const profile = e.target.value as CustomerContext["profile"];
+                  setContext(c => ({
+                    ...c, profile,
+                    purpose: profile === "personal" ? "personal" : c.purpose === "personal" ? "services" : c.purpose,
+                    paymentMethod: c.direction === "receive" ? profile === "personal" ? "transfer_service" : "local_bank" : undefined,
+                  }));
+                }}>
+                <option value="personal">Personal</option>
+                <option value="freelancer">Freelancer</option>
+                <option value="business">Business</option>
+              </select>
+              <ChevronDown />
+            </label>
+            <label>
+              {context.direction === "receive" ? <ArrowDownToLine /> : <ArrowUpFromLine />}
+              <select aria-label="Payment direction" value={context.direction} onChange={e => chooseDirection(e.target.value === "send" ? "send" : "receive")}>
+                <option value="receive">Getting paid</option>
+                <option value="send">Paying abroad</option>
+              </select>
+              <ChevronDown />
+            </label>
+            {!cardComingSoon && <details className={styles.quoteSettings} onKeyDown={e => {
+              if (e.key === "Escape") { e.currentTarget.open = false; e.currentTarget.querySelector("summary")?.focus(); }
+            }} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }}>
+              <summary aria-label="Price settings"><SlidersHorizontal size={18} /></summary>
+              <div>
+                <label><input type="checkbox" checked={market} onChange={e => setMarket(e.target.checked)} />Market estimates</label>
+                <span>Refresh prices <RefreshRing elapsed={elapsed} loading={loading} onClick={() => void load()} /></span>
               </div>
-            ) : null}
+            </details>}
           </div>
+          {!contextCurrent && !cardComingSoon ? <span role="status" className="sr-only">Checking this profile…</span> : null}
 
           {cardComingSoon ? <CardPricingComingSoon personal={context.profile === "personal"} onCompare={() => setContext(c => ({ ...c, paymentMethod: c.profile === "personal" ? "transfer_service" : "local_bank" }))} /> : <>
           <div className="relative flex flex-col gap-1 sm:gap-1.5">

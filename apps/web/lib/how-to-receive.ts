@@ -65,6 +65,7 @@ export interface ReceiveChannelOption {
   recipientAmount: number | null;
   partial: boolean;
   isCandidateOnly: boolean;
+  receiptLabel?: string | null;
   sourceUrl: string | null;
 }
 
@@ -802,6 +803,7 @@ export function howToReceive(input: {
         whereItLands:
           ch === guide.primaryChannel ? guide.whereItLands : meta.whereItLands(upperTo, rail),
         timing: guide.timing,
+        receiptLabel: ch === guide.primaryChannel ? row.profileAssessment?.payment?.receipt?.label ?? row.receipt : null,
         accountNeeded: meta.accountNeeded,
         accountBadge: meta.accountNeeded
           ? `Account with ${row.providerName} needed`

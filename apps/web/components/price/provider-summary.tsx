@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { ArrowDownToLine, ArrowRightLeft, CheckCircle2, Info, Timer, TriangleAlert } from "lucide-react";
 import { currencyFlagCode, Flag } from "@railor/ui";
 import { formatCurrencyMoney, RichFactText, type ExtractedLimitsSummary } from "../../lib/format-provider-facts";
@@ -9,8 +9,14 @@ import s from "./provider-summary.module.css";
 export function Explanation({ label, children }: { label: string; children: ReactNode }) {
   const id = useId();
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [open]);
   return (
-    <span className={s.help} onMouseLeave={() => setOpen(false)} onKeyDown={e => { if (e.key === "Escape") setOpen(false); }}>
+    <span className={s.help} onMouseLeave={() => setOpen(false)}>
       <button type="button" aria-label={label} aria-expanded={open} aria-controls={id}
         onMouseEnter={() => setOpen(true)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
         onClick={() => setOpen(true)}><Info size={16} /></button>

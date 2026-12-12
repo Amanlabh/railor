@@ -50,7 +50,7 @@ function segments(values: Array<number | null>, x: (index: number) => number, y:
   return paths;
 }
 
-export function ProviderHistoryChart({ from, to, amount, profile = "personal", tabs }: { tabs?: ReactNode;  from: string; to: string; amount: number; profile?: string }) {
+export function ProviderHistoryChart({ from, to, amount, profile = "personal", tabs }: { tabs?: ReactNode; from: string; to: string; amount: number; profile?: string }) {
   const [range, setRange] = useState<Range>(30);
   const key = new URLSearchParams({ from, to, amount: String(amount), profile, days: String(range) }).toString();
   const [response, setResponse] = useState<{ key: string; data?: ProviderHistory; error?: string } | null>(null);
@@ -206,7 +206,7 @@ export function ProviderHistoryPlot({ data }: { data: ProviderHistory }) {
             </summary>
             <div>
               {q.rate !== null && <span>1 {from} = {formatRate(q.rate)} {to}</span>}
-              {day.midMarket !== null && <span>{formatCurrencyMoney(Math.abs(q.recipientAmount-day.midMarket),to)} {q.recipientAmount >= day.midMarket ? "above" : "below"} mid-market</span>}
+              {day.midMarket !== null && <span>{q.recipientAmount === day.midMarket ? "At mid-market" : formatCurrencyMoney(Math.abs(q.recipientAmount-day.midMarket),to) + (q.recipientAmount > day.midMarket ? " above" : " below") + " mid-market"}</span>}
               {q.sourceUrl && /^https?:\/\//.test(q.sourceUrl) && <a href={q.sourceUrl} target="_blank" rel="noreferrer">Source ↗</a>}
             </div>
           </details>

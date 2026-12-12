@@ -9,9 +9,36 @@
 .pageHeader nav { display: flex; flex-wrap: nowrap; flex: none; gap: 6px; padding-bottom: 2px; }
 .pageHeader nav a { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 7px 13px; border: 1px solid var(--color-line); border-radius: 999px; background: var(--color-surface); color: var(--color-ink-soft); font-size: 13px; font-weight: 550; white-space: nowrap; transition: border-color .15s, color .15s; }
 .pageHeader nav a:hover { border-color: var(--color-line-strong); color: var(--color-orange-deep); }
-.modeTabs { display: inline-flex; width: fit-content; max-width: 100%; padding: 4px; border: 1px solid var(--color-line); border-radius: 999px; background: var(--color-surface); }
-.modeTabs a { display: inline-flex; height: 36px; align-items: center; gap: 7px; padding: 0 16px; border-radius: 999px; color: var(--color-muted); font-size: 13.5px; font-weight: 650; white-space: nowrap; transition: background-color .2s var(--ease-out), color .15s ease; }
-.modeTabs a[aria-current="page"] { background: var(--color-ink); color: #fff; }
+.modeTabs { display: flex; width: min(100%, 500px); padding: 0; border-bottom: 1px solid var(--color-line); container-type: inline-size; }
+.modeTabs a { display: flex; flex: 1 1 auto; position: relative; justify-content: center; align-items: center; height: 44px; gap: 7px; color: var(--color-muted); font-size: clamp(12px,3.6cqi,15px); font-weight: 540; white-space: nowrap; }
+.modeTabs a svg { width: 17px; height: 17px; }
+.modeTabs a[aria-current="page"] { color: var(--color-ink); font-weight: 690; }
+.modeTabs a[aria-current="page"]::after { content:""; position:absolute; inset:auto 0 -1px; height:3px; background:var(--color-orange); border-radius:4px; }
+.quoteControls { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) auto; gap:10px; margin-bottom:6px; container-type:inline-size; }
+.quoteControls > label, .quoteSettings summary { position:relative; display:flex; align-items:center; justify-content:center; height:44px; border-radius:12px; background:var(--color-surface); border:1px solid var(--color-line-strong); }
+.quoteControls select { appearance:none; border:0; width:100%; height:100%; padding:0 28px 0 36px; font-size:clamp(13px,3.7cqi,15px); font-weight:570; cursor:pointer; background:transparent; border-radius:12px; }
+.quoteControls > label svg { width:17px; height:17px; position:absolute; left:11px; color:var(--color-muted); pointer-events:none; }
+.quoteControls > label svg:last-child { left:auto; right:9px; width:15px; color:var(--color-ink); }
+.quoteSettings { position:relative; }
+.quoteSettings summary { width:44px; cursor:pointer; list-style:none; }
+.quoteSettings summary::-webkit-details-marker { display:none; }
+.quoteSettings[open] summary { color:var(--color-orange-deep); }
+.quoteSettings > div { position:absolute; top:50px; right:0; z-index:30; display:grid; padding:8px 14px; width:222px; border:1px solid var(--color-line); background:var(--color-surface); box-shadow:var(--shadow-soft); border-radius:14px; font-size:14px; }
+.quoteSettings > div > * { display:flex; align-items:center; min-height:42px; gap:9px; }
+.quoteSettings > div > span { justify-content:space-between; border-top:1px solid var(--color-line); }
+@container (max-width:370px) {
+  .quoteControls select { padding:0 18px 0 26px; font-size:12px; }
+  .quoteControls > label svg { width:14px; left:7px; }
+  .quoteControls > label svg:last-child { width:12px; right:4px; }
+  .quoteSettings summary { width:38px; }
+  .modeTabs a { gap:4px; font-size:12px; }
+  .modeTabs a svg { width:14px; }
+}
+@container (max-width:310px) {
+  .quoteControls > label svg:first-child { display:none; }
+  .quoteControls select { padding-left:7px; }
+  .modeTabs a { font-size:11px; }
+}
 @media (hover: hover) and (pointer: fine) { .modeTabs a:not([aria-current="page"]):hover { color: var(--color-ink); } }
 .pageFooterLinks { display: flex; flex-direction: column; gap: 14px; }
 .mobileToolLinks { display: none; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -615,8 +642,6 @@ details[open] > summary.routeLine::after, .routeCompliance[open] summary::after 
   .pageIntro { flex-direction: column; align-items: stretch; gap: 7px; }
   .pageHeader h1 { font-size: 18px; line-height: 1.15; }
   .pageHeader p { margin-top: 2px; font-size: 11.5px; line-height: 1.32; }
-  .modeTabs { display: grid; grid-template-columns: repeat(3, auto); width: 100%; padding: 3px; }
-  .modeTabs a { justify-content: center; height: 32px; gap: 5px; padding: 0 6px; font-size: 12px; }
   .browserTabs { gap: 14px; padding-inline: 14px; scroll-padding-inline: 14px; }
   .browserTabs button { flex: none; font-size: 12.5px; }
   .tableTools { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 12px; }

@@ -9,7 +9,7 @@ import type { SettleInrReference, StablecoinInrRouteEstimates } from "@railor/co
 import { ProviderLogo } from "../app/provider-logo";
 import { CurrencyLogo } from "../marketing/currency-logo";
 import { NetworkLogo } from "../marketing/network-logo";
-import { EXCHANGES_CHECKED, TAX_TOOLS, depositSupport, exchangeBySlug, exchangesFor, rankIndiaExchanges, vdaTax, type DepositSupport, type ExchangeQuote, type LiveBid } from "../../lib/india-exchanges";
+import { EXCHANGES_CHECKED, depositSupport, exchangeBySlug, exchangesFor, rankIndiaExchanges, vdaTax, type DepositSupport, type ExchangeQuote, type LiveBid } from "../../lib/india-exchanges";
 import { ALL_NETWORKS, NETWORKS, TOKENS, type ExchangeCashOutCurrency, type Network, type Stablecoin } from "../../lib/stablecoin-routes";
 import type { CashOutResponse, CashOutSide } from "../../lib/stablecoin-cash-out";
 import styles from "./stablecoin.module.css";
@@ -484,24 +484,45 @@ export function NetworkSupportTable({ asset, network }: { asset: Stablecoin; net
   );
 }
 
-/** Crypto sales need reporting; where people do that. */
 export function TaxTools() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error" | "limited">("idle");
+
   return (
-    <section className={styles.taxTools} aria-labelledby="tax-tools-title">
-      <h3 id="tax-tools-title"><Receipt size={15} aria-hidden />Crypto tax and filing</h3>
-      <p>Indian VDA gain is taxed at 30% plus applicable cess and surcharge. VDA losses cannot offset other income. Claim withholding that appears in your official tax records as a credit.</p>
-      <ul>
-        {TAX_TOOLS.map((tool) => (
-          <li key={tool.slug}>
-            <a href={tool.url} target="_blank" rel="noreferrer noopener">
-              <ProviderLogo slug={tool.slug} name={tool.name} size={30} />
-              <span><strong>{tool.name}</strong><small>{tool.what}</small></span>
-              <ArrowUpRight size={14} aria-hidden />
-            </a>
-          </li>
-        ))}
-      </ul>
-      <p className={styles.footnote}>Railor isn’t a tax adviser and has no tie to these services. Sources: <a href="https://www.incometaxindia.gov.in/documents/20117/42998/Section-194_2026-01-06_03-25-24_661ea6_en.pdf/cd86c4da-c15b-f3b7-b25f-be125d2517f4" target="_blank" rel="noreferrer noopener">Income-tax Act section 194</a> and <a href="https://www.incometaxindia.gov.in/documents/20117/42998/Section-393_2026-03-27_10-53-24_00f77b_en.pdf/e3e175fc-b0b9-b1b1-b533-083cff93fcbd" target="_blank" rel="noreferrer noopener">TDS under section 393</a>, Income Tax Department.</p>
+    <section className={styles.taxTools}>
+      <h3>Need help with your tax?</h3>
+      <button type="button" onClick={() => {
+        if (status === "sent") setStatus("idle");
+        dialog.current?.showModal();
+      }}>Contact us <ArrowUpRight size={16} /></button>
+      <dialog ref={dialog} className={styles.taxDialog} aria-label="Contact Railor about crypto tax">
+        <header>
+          <strong>Contact us</strong>
+          <button type="button" aria-label="Close" onClick={() => dialog.current?.close()}><X size={20} /></button>
+        </header>
+        {status === "sent" ? <p role="status">Thanks. Your message was sent to Railor.</p> :
+          <form onSubmit={async e => {
+            e.preventDefault();
+            if (status === "sending") return;
+            const form = e.currentTarget;
+            setStatus("sending");
+            try {
+              const res = await fetch("/api/crypto-tax/contact", {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(Object.fromEntries(new FormData(form))),
+              });
+              if (res.ok && (await res.json()).sent === true) setStatus("sent");
+              else setStatus(res.status === 429 ? "limited" : "error");
+            } catch { setStatus("error"); }
+          }}>
+            <label>Your email<input type="email" autoComplete="email" name="email" required maxLength={254} placeholder="you@example.com" /></label>
+            <label>How can we help?<textarea rows={5} required name="message" maxLength={2500} placeholder="Ask a question about your crypto tax" /></label>
+            <small>Leave out tax IDs, financial records and wallet credentials.</small>
+            {status === "error" && <p role="alert">Couldn’t send your message. Try again or email anshitraj@railor.xyz.</p>}
+            {status === "limited" && <p role="alert">Too many messages. Try again later.</p>}
+            <button type="submit" disabled={status === "sending"}>{status === "sending" ? "Sending…" : "Send message"}</button>
+          </form>}
+      </dialog>
     </section>
   );
 }
