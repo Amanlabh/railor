@@ -245,7 +245,7 @@ export function PriceProviderBrowser(props: Props) {
           <RouteLoader key="price-refreshing" overlay title={`Refreshing ${from} → ${to} prices`} />
         ) : null}
       </AnimatePresence>
-      <div className={styles.browserTabs} role="tablist" aria-label="Pricing view" onKeyDown={tabKeys}>{["Providers", "Ways to send", "How to receive", "Historical data"].map((label, index) => <button type="button" role="tab" tabIndex={tab === label ? 0 : -1} id={`price-tab-${index}`} aria-controls={`price-panel-${index}`} aria-selected={tab === label} key={label} onClick={() => setTab(label)}>{index === 0 ? "Prices" : label}{index === 0 && <span>{rows.filter(row => row.recipientAmount != null).length}</span>}</button>)}</div>
+      <div className={styles.browserTabs} role="tablist" aria-label="Pricing view" onKeyDown={tabKeys}>{["Providers", "Ways to send", "How to receive", "Historical data"].map((label, index) => <button type="button" role="tab" tabIndex={tab === label ? 0 : -1} id={`price-tab-${index}`} aria-controls={`price-panel-${index}`} aria-selected={tab === label} key={label} onClick={() => setTab(label)}>{index === 0 ? "Prices" : label === "Historical data" ? "History" : label}{index === 0 && <span>{rows.filter(row => row.recipientAmount != null).length}</span>}</button>)}</div>
       <div id="price-panel-0" role="tabpanel" aria-labelledby="price-tab-0" hidden={tab !== "Providers"}>
         <div className={styles.tableTools}>
           <label className={styles.providerSearch}><Search size={14} /><input aria-label="Search providers" placeholder="Search providers" value={query} onChange={(event) => setQuery(event.target.value)} />{query && <button type="button" aria-label="Clear provider search" onClick={() => setQuery("")}><X size={13} /></button>}</label>
@@ -970,6 +970,10 @@ function SelectedProvider({ row, offer, best, reference, from, to, amount, loadi
               providerLogo={row.logoUrl}
               limitsSummary={limitsSummary}
               journey={overviewJourney}
+              onViewFees={() => {
+                setTab("Fees & limits");
+                document.getElementById("provider-tab-2")?.focus();
+              }}
             />
             {offer ? (
               <div className={styles.offerBox}>

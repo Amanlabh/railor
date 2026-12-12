@@ -149,12 +149,13 @@ details[open] > summary.routeLine::after, .routeCompliance[open] summary::after 
 .accountLink { display: inline-flex; align-items: center; margin-top: 11px; padding: 5px 8px; border: 1px solid var(--color-line); border-radius: 6px; color: var(--color-orange-deep); font-size: 12.5px; }
 .accountLink:hover { border-color: var(--color-line-strong); background: var(--color-paper); }
 .noAction { margin-top: 17px; padding: 12px; border: 1px solid var(--color-line); border-radius: 8px; color: var(--color-muted); font-size: 13px; line-height: 1.6; }
-.detailTabs { display: flex; gap: 10px; margin-top: 10px; border-bottom: 1px solid var(--color-line); }
-.detailTabs > button { position: relative; flex: 1; min-height: 44px; padding: 11px 0; border-bottom: 2px solid transparent; color: var(--color-muted); font-size: 12.5px; font-weight: 650; white-space: nowrap; transition: color .15s ease; }
+.detailTabs { display: flex; gap: 5px; container-type: inline-size; margin-top: 10px; border-bottom: 1px solid var(--color-line); }
+.detailTabs > button { position: relative; flex: 1; min-height: 44px; padding: 11px 0; border-bottom: 2px solid transparent; color: var(--color-muted); font-size: clamp(12px, 4cqi, 15px); font-weight: 650; white-space: nowrap; transition: color .15s ease; }
 .detailTabs > button:hover { color: var(--color-ink); }
 .detailTabs > button[aria-selected="true"] { color: var(--color-orange-deep); }
 .detailTabIndicator { position: absolute; left: 0; right: 0; bottom: -1px; height: 2.5px; border-radius: 999px; background: var(--color-orange); }
 .detailContent { min-width: 0; padding-top: 18px; }
+@container (max-width: 290px) { .detailTabs > button { font-size: 11px; letter-spacing: -.02em; } }
 .factList { display: grid; }
 .factList > div { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); align-items: baseline; gap: 9px; padding-block: 7px; border-bottom: 1px solid var(--color-line); font-size: 12.5px; line-height: 1.45; }
 .factList > div:last-child { border-bottom: 0; }
@@ -638,8 +639,6 @@ details[open] > summary.routeLine::after, .routeCompliance[open] summary::after 
   .tableFooter { padding-inline: 13px; }
   .tableFooter > span { font-size: 12px; }
   .selectedPanel { padding: 18px; }
-  .detailTabs { gap: 10px; }
-  .detailTabs button { font-size: 12.5px; }
   .factList > div { font-size: 13px; }
   .tableNote { font-size: 12px; }
 }
@@ -649,9 +648,7 @@ details[open] > summary.routeLine::after, .routeCompliance[open] summary::after 
   .overviewGrid > section + section { padding: 12px 0 0; border: 0; border-top: 1px solid var(--color-line); }
   .overviewDisclosure:has(.overviewSource) summary > strong { padding-inline-end: 0; }
   .overviewSource { position: static; margin: 0 10px 5px 45px; }
-  .detailTabs { gap: 12px; overflow-x: auto; scrollbar-width: none; padding-inline: 2px; }
-  .detailTabs::-webkit-scrollbar { display: none; }
-  .detailTabs > button { flex: 0 0 auto; font-size: 12px; }
+
 }
 /* The list column is ~540px even on desktop: four columns crush names and notes, so rows become two-line cards. */
 @container providers (max-width: 640px) {

@@ -15,6 +15,11 @@ const row = (over: Partial<PriceRow>): PriceRow => ({
 describe("snapshotRows", () => {
   const input = { sourceCurrency: "USD", destinationCurrency: "INR", amount: 1000, profile: "personal" };
 
+  it("retains eligible public quotes beyond the four visible in History", () => {
+    const providers = Array.from({length: 9}, (_, i) => row({ providerSlug: "provider-" + i, providerName: "Provider " + i }));
+    expect(snapshotRows(input, providers, 92.6)).toHaveLength(9);
+  });
+
   it("keeps public prices a profile can use, once per provider", () => {
     const rows = snapshotRows(input, [
       row({}),

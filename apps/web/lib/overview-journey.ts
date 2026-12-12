@@ -1,7 +1,6 @@
 import type { PriceRow } from "@railor/core";
 import { localReceiveRail, receiveChannelsFor } from "./how-to-receive";
 import { providerIdentity } from "./price-display";
-import { providerFacts } from "./provider-facts";
 
 export type OverviewJourneyKind = "crypto" | "collection" | "wallet" | "bank";
 export type OverviewStepIcon = "send" | "wallet" | "provider" | "bank" | "phone" | "cash";
@@ -16,6 +15,7 @@ export interface OverviewJourneyStep {
 export interface OverviewJourney {
   kind: OverviewJourneyKind;
   heading: string;
+  proof?: string | null;
   requirementLabel: string;
   whereBadge: string;
   steps: [OverviewJourneyStep, OverviewJourneyStep, OverviewJourneyStep];
@@ -118,7 +118,6 @@ export function buildOverviewJourney({
   const rail = localReceiveRail(upperTo);
   const channels = receiveChannelsFor(row.providerSlug, name, upperTo, row);
   const primary = channels[0] ?? "bank";
-  const facts = row.providerSlug ? providerFacts(row.providerSlug, { from: upperFrom, to: upperTo }) : null;
   const receiptText = row.profileAssessment?.payment?.receipt?.label ?? row.receipt ?? null;
   const supportsUpi = channels.includes("upi_mobile") && upperTo === "INR";
   const supportsCash = channels.includes("cash");
@@ -156,24 +155,25 @@ export function buildOverviewJourney({
   if (primary === "collection" || row.side === "recipient") {
     return {
       kind: "collection",
+      proof: receiptText,
       heading: `How you get paid with ${name}`,
       requirementLabel: `${name} receiving account + ${upperTo} bank`,
       whereBadge: `Lands in your ${upperTo} bank`,
       steps: [
         {
-          title: `Share local ${upperFrom} details`,
-          detail: `Open your ${name} account, link your ${upperTo} bank, and give your client or marketplace ${name}’s local ${upperFrom} receiving details.`,
+          title: `Share your ${upperFrom} account details`,
+          detail: `Send your client your ${name} receiving details.`,
           icon: "send",
         },
         {
-          title: `${name} collects & converts ${upperFrom}`,
-          detail: `Your payer sends ${upperFrom} like a domestic transfer; ${name} converts it to ${upperTo}${facts?.delivery?.label ? ` (${facts.delivery.label})` : ""}.`,
+          title: `${name} converts ${upperFrom} to ${upperTo}`,
+          detail: `Your client pays by local ${upperFrom} bank transfer.`,
           icon: "provider",
           highlightProvider: true,
         },
         {
           title: `Receive ${upperTo} in your bank`,
-          detail: `Funds settle into your linked ${upperTo} bank account via ${rail}${receiptText ? ` · ${receiptText}` : ""}.`,
+          detail: `Funds arrive via ${rail}.`,
           icon: "bank",
         },
       ],

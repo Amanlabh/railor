@@ -1,9 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ProviderHistory } from "../../lib/provider-history";
-import { formatAxisTick, formatRate, ProviderHistoryPlot } from "./provider-history-chart";
+import { formatAxisTick, formatRate, leadingQuotes, ProviderHistoryPlot } from "./provider-history-chart";
 
 describe("ProviderHistoryPlot", () => {
+  it("ranks four distinct positive payouts without mutating the full set", () => {
+    const quotes = [80, 120, 40, 110, 91, 0, 100, NaN].map((recipientAmount, i) => ({
+      providerSlug: String(i), providerName: String(i), recipientAmount, category: null,
+      basis: "published", rate: null, fee: null, feeCurrency: null, sourceUrl: null, midMarketRate: null,
+    }));
+    quotes.push(quotes[1]!);
+    expect(leadingQuotes({ date: "2026-12-01", midMarket: null, midMarketRate: null, quotes })
+      .map(q => q.recipientAmount)).toEqual([120, 110, 100, 91]);
+    expect(quotes).toHaveLength(9);
+  });
+
   it("formats small FX rates with adaptive precision instead of collapsing to 4 decimals", () => {
     expect(formatRate(0.00475333)).toBe("0.004753");
     expect(formatRate(0.00479100)).toBe("0.004791");
@@ -73,9 +84,9 @@ describe("ProviderHistoryPlot", () => {
     // Y-axis ticks are formatted with 2 decimals, not repeated integer "5"
     expect(html).toMatch(/4\.\d{2}/);
 
-    // Every end label stays clamped within [6%, 94%] so "With a bank" never clips below the X-axis
-    const labelMatches = [...html.matchAll(/<li[^>]*data-series="(?:best|mid|bank)"[^>]*style="top:([0-9.]+)%"/g)];
-    expect(labelMatches.length).toBe(3);
+    // Only providers get endpoint logos, never the reference.
+    const labelMatches = [...html.matchAll(/<li[^>]*data-series="(?:airwallex|hsbc)"[^>]*style="top:([0-9.]+)%/g)];
+    expect(labelMatches.length).toBe(2);
     for (const match of labelMatches) {
       const top = Number(match[1]);
       expect(top).toBeGreaterThanOrEqual(6);

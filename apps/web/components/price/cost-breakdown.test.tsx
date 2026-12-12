@@ -4,7 +4,7 @@ import type { PriceRow } from "@railor/core";
 import { buildOverviewJourney, isCryptoProvider } from "../../lib/overview-journey";
 import { extractTransferLimits } from "../../lib/format-provider-facts";
 import { providerFacts } from "../../lib/provider-facts";
-import { bpsToNeedleAngle, CostBreakdown, GAUGE_SEGMENTS } from "./cost-breakdown";
+import { costPosition, CostBreakdown } from "./cost-breakdown";
 import { PricingMethodologyCard } from "./pricing-methodology-card";
 
 const text = (markup: string) =>
@@ -28,7 +28,7 @@ const makeRow = (over: Partial<PriceRow> = {}): PriceRow =>
   }) as unknown as PriceRow;
 
 describe("revamped Overview tab (CostBreakdown + buildOverviewJourney)", () => {
-  it("renders animated send→receive hero, speedometer bps gauge, min/max limits, and 3-step guide without fees breakdown", () => {
+  it("renders payout summary, linear cost indicator, min/max limits, and 3-step guide without fees breakdown", () => {
     const row = makeRow();
     const journey = buildOverviewJourney({ row, from: "USD", to: "INR", receiving: true });
 
@@ -62,26 +62,26 @@ describe("revamped Overview tab (CostBreakdown + buildOverviewJourney)", () => {
     expect(plain).toContain("Estimated payout");
     expect(plain).toContain("92,662.74");
 
-    // Speedometer / Compass BPS gauge
+    // Linear cost indicator
     expect(html).toContain("<svg");
     expect(plain).toContain("35 bps");
     expect(plain).toContain("0.35%");
     expect(plain).toContain("Low cost");
-    expect(plain).toContain("0 bps · Low");
-    expect(plain).toContain("500+ · High");
+    expect(plain).toContain("Total cost");
+    expect(html).toContain("/images/provider-details/bank.webp");
 
     // Min & Max transfer limits
     expect(plain).toContain("Transfer limits");
-    expect(plain).toContain("Minimum transfer");
+    expect(plain).toContain("Minimum");
     expect(plain).toContain("$10");
-    expect(plain).toContain("Maximum transfer");
+    expect(plain).toContain("Maximum");
     expect(plain).toContain("$500,000");
     expect(plain).toContain("Within limit");
 
-    // 3-step send/receive guide with provider logo
-    expect(plain).toContain("How you get paid with DashX");
-    expect(plain).toContain("Share local USD details");
-    expect(plain).toContain("DashX collects");
+    // 3-step send/receive guide
+    expect(plain).toContain("How you get paid");
+    expect(plain).toContain("Share your USD account details");
+    expect(plain).toContain("DashX converts USD to INR");
     expect(plain).toContain("Receive INR in your bank");
 
     // No redundant fee breakdown or transfer requirements in Overview
@@ -183,24 +183,8 @@ describe("revamped Overview tab (CostBreakdown + buildOverviewJourney)", () => {
     expect(zendtPlain).not.toContain("Check provider");
   });
 
-  it("maps every BPS band cleanly onto its matching colored gauge segment and formats negative & large bps without overflow", () => {
-    const samples: Array<[number, number]> = [
-      [-25, 0],
-      [0, 0],
-      [35, 0],
-      [75, 1],
-      [162, 2],
-      [250, 3],
-      [420, 4],
-      [1250, 4],
-    ];
-    for (const [bps, expectedSegIdx] of samples) {
-      const rotate = bpsToNeedleAngle(bps);
-      const polarDeg = rotate - 90;
-      const seg = GAUGE_SEGMENTS[expectedSegIdx]!;
-      expect(polarDeg).toBeGreaterThanOrEqual(seg.start - 0.01);
-      expect(polarDeg).toBeLessThanOrEqual(seg.end + 0.01);
-    }
+  it("clamps the indicator to its scale and formats negative and large costs", () => {
+    expect([-25, 0, 35, 250, 500, 1250].map(costPosition)).toEqual([0, 0, 7, 50, 100, 100]);
 
     const journey = buildOverviewJourney({ row: makeRow(), from: "JPY", to: "AED", receiving: false });
     const promoHtml = renderToStaticMarkup(
@@ -240,8 +224,8 @@ describe("revamped Overview tab (CostBreakdown + buildOverviewJourney)", () => {
     );
     const highPlain = text(highHtml);
     expect(highPlain).toContain("1,251 bps");
-    expect(highPlain).toContain("12.51% total cost");
-    expect(highHtml).toContain('data-size="sm"');
+    expect(highPlain).toContain("12.51%");
+    expect(highHtml).toContain("High cost");
 
     // Low-unit rates like JPY -> GBP (0.004753 vs 0.004791) keep 6 decimals instead of collapsing both to 0.0048.
     const smallRateHtml = renderToStaticMarkup(

@@ -23,7 +23,7 @@ describe("the KYC tab", () => {
   it("leads with digit-formatted approval time, documents, and named verifier (never 'You')", () => {
     const shown = text(renderToStaticMarkup(<KycGuide assessment={{ ...base, kyc: kyc() }} provider="Wise" />));
     expect(shown).toContain("~2 working days");
-    expect(shown).toContain("3 to prepare");
+    expect(shown).toContain("Documents Preview all Required");
     expect(shown).toContain("Verified by Wise");
     expect(shown).not.toContain("Verified by You");
     expect(shown).toContain("Business PAN");

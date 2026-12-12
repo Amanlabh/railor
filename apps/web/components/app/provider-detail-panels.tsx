@@ -1,39 +1,17 @@
 "use client";
 
 import { currencyFlagCode, Flag } from "@railor/ui";
-import type { ReactNode } from "react";
+import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import {
-  Plane,
-  ArrowRightLeft,
-  Banknote,
-  CalendarClock,
-  CheckCircle2,
-  Clock3,
-  CreditCard,
-  FileBadge,
-  FileText,
-  Gauge,
-  Globe2,
-  IdCard,
-  Info,
-  Landmark,
-  Percent,
-  ShieldCheck,
-  Target,
-  Timer,
-  TrendingUp,
-  TriangleAlert,
-  Users,
-  Wallet,
+  Plane, ArrowRightLeft, Clock3, FileBadge, Globe2, Landmark, Percent,
+  ShieldCheck, Target, TrendingUp, TriangleAlert, Wallet, Tag, RefreshCw,
 } from "lucide-react";
 import type { PriceRow } from "@railor/core";
 import {
-  DOC_LABEL,
   formatKycApprovalTime,
   kycDocumentRows,
   resolveKycVerifiers,
-  type KycDocumentRow,
 } from "../../lib/kyc-documents";
 import {
   extractTransferLimits,
@@ -47,22 +25,12 @@ import { localReceiveRail } from "../../lib/how-to-receive";
 import { shortApproxDelivery } from "../../lib/price-display";
 import { deliveryMinutes, isPartialPublishedReference } from "../../lib/price-sort";
 import { isPlaceholder, providerFacts } from "../../lib/provider-facts";
-import { DocumentArt, DocumentSpecimenGallery } from "./kyc-document-art";
+import { VerificationDocuments, documentGroups } from "./verification-documents";
+import { Explanation, PayoutBanner, SummaryBanner, TransferLimits } from "../price/provider-summary";
+import ui from "../price/provider-summary.module.css";
 import styles from "./price-check.module.css";
 
 type Assessment = PriceRow["profileAssessment"];
-type Tone = "green" | "orange" | "neutral";
-type Topic = {
-  label: string;
-  icon: typeof Info;
-  tone: Tone;
-  details?: Array<string | null | undefined>;
-  emphasis?: boolean;
-  list?: boolean;
-  scope?: string;
-  body?: ReactNode;
-};
-
 const BOILERPLATE_NOTE = /^(?:Rate and fee as |Read from |The calculator used |Public .* funding|The website gives a standard|Includes .*?\. Confirm )/i;
 
 function cleanLines(lines: Array<string | null | undefined>): string[] {
@@ -97,82 +65,8 @@ export function hasDeliveryContent(
   return cleanLines(candidates).length > 0;
 }
 
-/** Sources are listed once, on the Overview tab; the topics here carry no links of their own. */
-function Topics({ topics, startDelay = 0 }: { topics: Topic[]; startDelay?: number }) {
-  const reduce = useReducedMotion();
-  return (
-    <dl className={styles.requirements}>
-      {topics.map(({ label, icon: Icon, tone, details, emphasis, list, scope, body }, idx) => {
-        const cleaned = cleanLines(details ?? []);
-        return (
-          <motion.div
-            key={label}
-            className={styles.requirementTopic}
-            data-emphasis={emphasis || undefined}
-            initial={reduce ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reduce ? 0 : 0.22, delay: reduce ? 0 : startDelay + idx * 0.04, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <dt>
-              <span className={styles.requirementSticker} data-tone={tone} aria-hidden="true">
-                <Icon size={16} />
-              </span>
-              {label}
-            </dt>
-            {scope ? <dd className={styles.kycScope}><RichFactText text={scope} /></dd> : null}
-            {body ? <dd>{body}</dd> : null}
-            {list && cleaned.length > 0 ? (
-              <dd>
-                <ul className={styles.kycList}>
-                  {cleaned.map((detail, index) => (
-                    <li key={index}><RichFactText text={detail} /></li>
-                  ))}
-                </ul>
-              </dd>
-            ) : (
-              cleaned.map((detail, index) => (
-                <dd key={index}><RichFactText text={detail} /></dd>
-              ))
-            )}
-          </motion.div>
-        );
-      })}
-    </dl>
-  );
-}
-
-const hasContent = (topic: Topic) => Boolean(topic.body || cleanLines(topic.details ?? []).length > 0);
-
-/** The checklist: visual specimen cards up top, then each requirement with its matching document thumbnails. */
-export function DocumentChecklist({ rows }: { rows: KycDocumentRow[] }) {
-  return (
-    <div className={styles.docChecklistWrap}>
-      <DocumentSpecimenGallery rows={rows} />
-      <ul className={styles.docList}>
-        {rows.map((row) => (
-          <li className={styles.docRow} key={row.text}>
-            <span className={styles.docArt} data-count={Math.min(row.types.length, 3)} aria-hidden="true">
-              {row.types.slice(0, 3).map((type) => (
-                <DocumentArt key={type} type={type} height={row.types.length > 1 ? 40 : 48} />
-              ))}
-            </span>
-            <div>
-              <p className={styles.docTitle}>
-                <strong>{row.types.map((type) => DOC_LABEL[type]).join(" · ")}</strong>
-                <em data-need={row.need}>{row.need === "required" ? "Required" : "If asked"}</em>
-              </p>
-              <p className={styles.docText}><RichFactText text={row.text} /></p>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-/** The identity check, showing only verified approval speed, visual docs, and sender scope. Hides empty/unavailable states. */
 export function KycGuide({ assessment, provider }: { assessment: Assessment; provider: string }) {
-  const reduce = useReducedMotion();
+  const [selection, setSelection] = useState("");
   const kyc = assessment?.kyc;
   const time = kyc?.approvalTime ?? null;
   const approvalDigits = time ? formatKycApprovalTime(time.label, time.detail) : null;
@@ -183,100 +77,32 @@ export function KycGuide({ assessment, provider }: { assessment: Assessment; pro
 
   if (!time && !rows.length) return null;
 
-  const senderVerifierText = verifier?.partners.length
-    ? verifier.partnerRun
-      ? `${provider}’s KYC partners (${verifier.partners.join(", ")})`
-      : `${provider} (via ${verifier.partners.join(", ")})`
-    : provider;
-
-  const topics: Topic[] = [
-    ...(rows.length
-      ? [{
-          label: "Documents to prepare",
-          icon: IdCard,
-          tone: "green" as Tone,
-          emphasis: true,
-          scope: kyc ? `${sender ? "Sender verifies · " : ""}${kyc.scope}` : undefined,
-          body: <DocumentChecklist rows={rows} />,
-        }]
-      : []),
-    ...(sender
-      ? [{
-          label: "Who gets verified",
-          icon: Users,
-          tone: "neutral" as Tone,
-          details: [`The sender verifies with ${senderVerifierText}. The recipient only shares bank/wallet details.`],
-        }]
-      : []),
-  ];
-
+  const groups = documentGroups(rows);
+  const group = groups.find(g => g.name === selection) ?? groups[0];
+  const business = groups.length > 0 || /business|compan|partnership|enterprise|KYB/i.test(kyc?.scope ?? "");
   return (
-    <div className={styles.requirementsPanel}>
-      <div className={styles.kycGlance}>
-        {time && approvalDigits ? (
-          <motion.div
-            data-tone="green"
-            initial={reduce ? false : { opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reduce ? 0 : 0.18 }}
-          >
-            <span><Timer size={14} aria-hidden /> Approval time</span>
-            <strong className={styles.kycNumeric}>{approvalDigits}</strong>
-          </motion.div>
-        ) : null}
-        {rows.length > 0 ? (
-          <motion.div
-            initial={reduce ? false : { opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reduce ? 0 : 0.18, delay: reduce ? 0 : 0.04 }}
-          >
-            <span><FileText size={14} aria-hidden /> Documents</span>
-            <strong className={styles.kycNumeric}>{rows.length} to prepare</strong>
-          </motion.div>
-        ) : null}
-        {kyc && verifier ? (
-          <motion.div
-            initial={reduce ? false : { opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reduce ? 0 : 0.18, delay: reduce ? 0 : 0.08 }}
-          >
-            <span><ShieldCheck size={14} aria-hidden /> Verified by</span>
-            <strong>{verifier.primary}</strong>
-            {verifier.partners.length > 0 ? (
-              <ul className={styles.kycPartnerList} aria-label="KYC verification partners">
-                {verifier.partners.map((partner) => (
-                  <li key={partner}>{partner}</li>
-                ))}
-              </ul>
-            ) : null}
-            {sender ? <small className={styles.kycVerifierNote}>Your sender verifies</small> : null}
-          </motion.div>
-        ) : null}
-      </div>
-
-      {time && approvalDigits ? (
-        <motion.div
-          className={styles.kycTimeCard}
-          initial={reduce ? false : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: reduce ? 0 : 0.22, delay: reduce ? 0 : 0.08 }}
-        >
-          <span className={styles.requirementSticker} data-tone="green" aria-hidden="true">
-            <CalendarClock size={16} />
-          </span>
-          <div>
-            <strong className={styles.kycNumeric}>Approval time · {approvalDigits}</strong>
-            <p><RichFactText text={`${sender ? "Sender check · " : ""}${time.detail}`} /></p>
-          </div>
-        </motion.div>
-      ) : null}
-
-      <Topics topics={topics.filter(hasContent)} startDelay={0.1} />
+    <div className={ui.wrap}>
+      <h2>{business ? "Business" : "Identity"} verification
+        <Explanation label="About verification">
+          {kyc?.scope} {time?.detail} {sender && "Your sender verifies. The recipient shares their bank or wallet details."}
+        </Explanation>
+      </h2>
+      {time && approvalDigits && (
+        <SummaryBanner title="Typical approval" value={approvalDigits} art="verification">
+          {/full PDFs/i.test(time.detail) ? `After ${provider} receives complete PDFs` : sender ? "For the sender" : "After document submission"}
+        </SummaryBanner>
+      )}
+      {verifier && <div className={ui.verified}>
+        <ShieldCheck size={20} />Verified by {verifier.primary}
+        {!!verifier.partners.length && <Explanation label="Verification partners">{verifier.partners.join(", ")}</Explanation>}
+      </div>}
+      {sender && <p>Your sender verifies. The recipient shares bank or wallet details.</p>}
+      {rows.length > 0 && <VerificationDocuments key={group?.name ?? provider} rows={group?.rows ?? rows}
+        groups={groups} selected={group?.name} onChange={setSelection} />}
     </div>
   );
 }
 
-/** Visual, scannable Fees & Limits tab — bold `$` symbols, visual Min/Max limits bar, zero unavailable filler. */
 export function FeesAndLimits({
   row,
   assessment,
@@ -297,7 +123,6 @@ export function FeesAndLimits({
   reference: number | null;
   provider?: string;
 }) {
-  const reduce = useReducedMotion();
   const facts = row.providerSlug ? providerFacts(row.providerSlug, { from, to }) : null;
   const gap = reference && row.recipientAmount != null ? benchmarkPayoutDifference(row.recipientAmount, amount, reference, to) : null;
 
@@ -324,218 +149,51 @@ export function FeesAndLimits({
   const unquotedFx = isUnquotedFxSpread(row);
   const partialRef = isPartialPublishedReference(row);
 
-  const snapshotTiles: Array<{
-    key: string;
-    label: string;
-    icon: typeof Banknote;
-    value: ReactNode;
-    sub?: ReactNode;
-    positive?: boolean;
-  }> = [
-    ...(hasFeeValue
-      ? [{
-          key: "fee",
-          label: "Transfer fee",
-          icon: Banknote,
-          positive: row.feeAmount === 0 && !unquotedFx,
-          value: row.feeAmount != null
-            ? (unquotedFx
-                ? `${formatCurrencyMoney(0, feeCurrency)} + FX spread`
-                : row.feeAmount === 0
-                  ? `${formatCurrencyMoney(0, feeCurrency)} · Free`
-                  : formatCurrencyMoney(row.feeAmount, feeCurrency))
-            : <RichFactText text={row.feeBreakdown!} />,
-          sub: row.feeAmount != null && row.feeBreakdown && !isPlaceholder(row.feeBreakdown)
-            ? <RichFactText text={row.feeBreakdown} />
-            : undefined,
-        }]
-      : []),
-    ...(row.rate != null
-      ? [{
-          key: "rate",
-          label: "Exchange rate",
-          icon: ArrowRightLeft,
-          value: `1 ${from} = ${formatCurrencyRate(row.rate, to)}`,
-        }]
-      : []),
-    ...(row.recipientAmount != null
-      ? [{
-          key: "payout",
-          label: `${formatCurrencyMoney(amount, from, { trimZeroCents: true })} sends`,
-          icon: Wallet,
-          value: formatCurrencyMoney(row.recipientAmount, to),
-        }]
-      : []),
-    ...(gap?.kind === "cost"
-      ? [{
-          key: "mid",
-          label: "vs Mid-market",
-          icon: TrendingUp,
-          positive: gap.costMinor <= 0 && !unquotedFx && !partialRef,
-          value: unquotedFx || (partialRef && gap.costMinor === 0)
-            ? "Reference rate · FX spread extra"
-            : gap.costMinor === 0
-              ? "0% · Mid-market"
-              : `${formatCurrencyMoney(Math.abs(gap.costMinor) / 100, to)} ${gap.costMinor < 0 ? "above" : "below"}`,
-          sub: gap.costMinor !== 0 && !unquotedFx ? `${(Math.abs(gap.bps) / 100).toFixed(2)}% ${gap.costMinor < 0 ? "better" : "spread"}${partialRef ? " · FX spread extra" : ""}` : undefined,
-        }]
-      : []),
-  ];
-
-  const metaPills: Array<{ key: string; icon: typeof CreditCard; label: string; value: string; tone?: Tone }> = [
-    ...(method && !isPlaceholder(method) ? [{ key: "pay", icon: CreditCard, label: "Pay via", value: method, tone: "green" as Tone }] : []),
-    ...(row.side === "payer"
-      ? [{ key: "payer", icon: ShieldCheck, label: "Fee paid by", value: "Sender" }]
-      : row.side === "recipient"
-        ? [{ key: "payer", icon: ShieldCheck, label: "Fee paid by", value: "Deducted from payout" }]
-        : []),
-    ...(row.shortfall && row.shortfall > 0
-      ? [{ key: "gap", icon: Target, label: "Below top quote", value: formatCurrencyMoney(row.shortfall, to) }]
-      : []),
-  ];
-
-  const extraTopics: Topic[] = [
-    ...(dedupedTax.length
-      ? [{
-          label: "Taxes & charges",
-          icon: Percent,
-          tone: "green" as Tone,
-          details: dedupedTax,
-        }]
-      : []),
-    ...(missingItems.length
-      ? [{
-          label: "Still to confirm",
-          icon: TriangleAlert,
-          tone: "orange" as Tone,
-          list: true,
-          details: missingItems,
-        }]
-      : []),
-  ];
-
+  // Only show a net conversion amount when both the fee currency and payout reconcile.
+  const net = row.feeAmount != null && feeCurrency === from ? amount - row.feeAmount : null;
+  const reconciles = net != null && net >= 0 && row.rate != null && row.recipientAmount != null &&
+    Math.abs(row.rate * net - row.recipientAmount) < 0.011 && !unquotedFx && !partialRef;
+  const feePct = row.feeAmount != null && amount > 0 && feeCurrency === from && row.feeAmount > 0
+    ? (row.feeAmount / amount * 100).toFixed(2) : null;
+  const tax = dedupedTax.filter((line, i) => !i || !/no GST/i.test(line) || !/no GST/i.test(dedupedTax[0]!));
+  const funding = [
+    method && !isPlaceholder(method) ? method : null,
+    row.side === "payer" ? "Sender pays the fee" : row.side === "recipient" ? "Fee deducted from payout" : null,
+  ].filter(Boolean).join(" · ");
   return (
-    <div className={styles.requirementsPanel}>
-      {snapshotTiles.length > 0 ? (
-        <div className={styles.feeSnapshotGrid}>
-          {snapshotTiles.map((tile, idx) => (
-            <motion.div
-              key={tile.key}
-              className={styles.feeSnapshotTile}
-              data-positive={tile.positive || undefined}
-              initial={reduce ? false : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: reduce ? 0 : 0.2, delay: reduce ? 0 : idx * 0.04, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <span className={styles.feeSnapshotHead}>
-                <tile.icon size={13} aria-hidden />
-                {tile.label}
-              </span>
-              <strong>{tile.value}</strong>
-              {tile.sub ? <small>{tile.sub}</small> : null}
-            </motion.div>
-          ))}
-        </div>
-      ) : null}
-
-      {metaPills.length > 0 ? (
-        <motion.div
-          className={styles.feeMetaStrip}
-          initial={reduce ? false : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: reduce ? 0 : 0.2, delay: reduce ? 0 : 0.12 }}
-        >
-          {metaPills.map((pill) => (
-            <span key={pill.key} className={styles.feeMetaPill} data-tone={pill.tone}>
-              <pill.icon size={13} aria-hidden />
-              <span>{pill.label}:</span>
-              <strong>{pill.value}</strong>
-            </span>
-          ))}
-        </motion.div>
-      ) : null}
-
-      {limitsSummary ? (
-        <motion.section
-          className={styles.limitsCard}
-          aria-label="Transfer limits"
-          initial={reduce ? false : { opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: reduce ? 0 : 0.24, delay: reduce ? 0 : 0.14, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <div className={styles.limitsHeader}>
-            <div className={styles.limitsTitle}>
-              <span className={styles.requirementSticker} data-tone="orange" aria-hidden="true">
-                <Gauge size={16} />
-              </span>
-              <h3>Transfer limits</h3>
-            </div>
-            {limitsSummary.status === "within" ? (
-              <span className={styles.limitStatusPill} data-status="within">
-                <CheckCircle2 size={12} aria-hidden />
-                Within limit
-              </span>
-            ) : limitsSummary.status === "below_min" ? (
-              <span className={styles.limitStatusPill} data-status="warn">
-                Below minimum
-              </span>
-            ) : limitsSummary.status === "above_max" ? (
-              <span className={styles.limitStatusPill} data-status="warn">
-                Above single limit
-              </span>
-            ) : null}
-          </div>
-
-          {limitsSummary.min || limitsSummary.max ? (
-            <div className={styles.limitsRangeCard}>
-              <div className={styles.limitEnd}>
-                <span className={styles.limitCaption}>Min</span>
-                <strong className={styles.limitValue}>
-                  {limitsSummary.min ? limitsSummary.min.formatted : "No min"}
-                </strong>
-              </div>
-              <div className={styles.limitTrackWrap} aria-hidden="true">
-                <motion.span
-                  className={styles.limitTrackFill}
-                  initial={reduce ? false : { scaleX: 0 }}
-                  animate={{ scaleX: 1 }}
-                  transition={{ duration: reduce ? 0 : 0.45, delay: reduce ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
-                />
-              </div>
-              <div className={styles.limitEnd} data-align="end">
-                <span className={styles.limitCaption}>Max</span>
-                <strong className={styles.limitValue}>
-                  {limitsSummary.max ? limitsSummary.max.formatted : "Tiered"}
-                </strong>
-                {limitsSummary.max?.qualifier ? (
-                  <small className={styles.limitQual}>{limitsSummary.max.qualifier}</small>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-
-          {limitsSummary.chips.length > 0 ? (
-            <div className={styles.limitChips}>
-              {limitsSummary.chips.map((chip) => (
-                <span key={`${chip.label}-${chip.value}`} className={styles.limitChip}>
-                  <span>{chip.label}</span>
-                  <strong>{chip.value}</strong>
-                </span>
-              ))}
-            </div>
-          ) : null}
-
-          {limitsSummary.bullets.length > 0 ? (
-            <ul className={styles.limitBullets}>
-              {limitsSummary.bullets.map((bullet, idx) => (
-                <li key={idx}><RichFactText text={bullet} /></li>
-              ))}
-            </ul>
-          ) : null}
-        </motion.section>
-      ) : null}
-
-      {extraTopics.length > 0 ? <Topics topics={extraTopics} startDelay={0.2} /> : null}
+    <div className={ui.wrap}>
+      <h2>Fees &amp; limits</h2>
+      {row.recipientAmount != null && <PayoutBanner fees title={row.partial || row.basis === "market_estimate" ? "Reference amount" : row.basis === "exact" ? "Recipient gets" : "Estimated payout"}
+        recipient={row.recipientAmount} from={from} to={to} amount={amount} />}
+      <h2>Transfer breakdown</h2>
+      <dl className={ui.breakdown}>
+        <div><dt><Wallet />You send</dt><dd>{formatCurrencyMoney(amount, from)}</dd></div>
+        {hasFeeValue && <div>
+          <dt><Tag />Transfer fee{feePct && Number(feePct) > 0 ? ` (${feePct}%)` : ""}
+            {row.feeAmount != null && row.feeBreakdown && !isPlaceholder(row.feeBreakdown) &&
+              <Explanation label="Fee calculation">{row.feeBreakdown}</Explanation>}
+          </dt>
+          <dd>{row.feeAmount != null ? formatCurrencyMoney(reconciles ? -row.feeAmount : row.feeAmount, feeCurrency) : row.feeBreakdown}
+            {unquotedFx && " + FX spread"}</dd>
+        </div>}
+        {reconciles && <div><dt><RefreshCw />Amount converted</dt><dd>{formatCurrencyMoney(net, from)}</dd></div>}
+        {row.rate != null && <div><dt><ArrowRightLeft />Exchange rate</dt><dd>1 {from} = {formatCurrencyRate(row.rate, to)}</dd></div>}
+        {gap?.kind === "cost" && <div className={ui.benchmark}>
+          <dt><TrendingUp />{unquotedFx || partialRef ? "Reference gap" : gap.costMinor < 0 ? "Above mid-market" : gap.costMinor ? "Below mid-market" : "At mid-market"}
+            <Explanation label="Mid-market comparison">The difference between your payout and the full amount converted at the mid-market rate. This includes fees already deducted.</Explanation>
+          </dt>
+          <dd>{unquotedFx || (partialRef && !gap.costMinor) ? "FX spread extra" : formatCurrencyMoney(Math.abs(gap.costMinor) / 100, to)}</dd>
+        </div>}
+      </dl>
+      {funding && <p className={ui.funding}><Landmark size={17} />{funding}</p>}
+      {row.shortfall != null && row.shortfall > 0 && <p>{formatCurrencyMoney(row.shortfall, to)} below the top quote</p>}
+      <TransferLimits limits={limitsSummary} />
+      {tax.length > 0 && <section className={ui.callout}>
+        <Percent /><div><h3>Taxes</h3>{tax.map(line => <p key={line}><RichFactText text={line} /></p>)}</div>
+      </section>}
+      {missingItems.length > 0 && <section className={ui.callout}>
+        <TriangleAlert /><div><h3>Still to confirm</h3>{missingItems.map(line => <p key={line}>{line}</p>)}</div>
+      </section>}
     </div>
   );
 }
