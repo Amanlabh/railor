@@ -9,7 +9,7 @@ interface Props {
   returnTo: string;
   /** "start" when the visitor came from a Get started button. */
   intent?: string;
-  oauth: { google: boolean; github: boolean };
+  oauth: { google: boolean };
   savedQuery?: string;
   initialError?: string;
   initialEmail?: string;
@@ -87,19 +87,14 @@ export function LoginForm({ returnTo, intent, oauth, savedQuery, initialError, i
         </p>
       </div>
 
-      {(oauth.google || oauth.github) && <div className="flex flex-col gap-2">
-        {(["google", "github"] as const).filter((provider) => oauth[provider]).map((provider) => {
-          const label = provider === "google" ? "Continue with Google" : "Continue with GitHub";
-          return (
-            <a key={provider} href={`/api/auth/oauth/${provider}?returnTo=${encodeURIComponent(returnTo)}`} className="press inline-flex min-h-12 items-center justify-center gap-3 rounded-full border border-[var(--color-line-strong)] bg-[var(--color-surface)] px-4 text-[15px] font-semibold hover:border-[var(--color-ink)]">
-                <TechnologyLogo name={provider} size={20} />
-                {label}
-            </a>
-          );
-        })}
+      {oauth.google && <div className="flex flex-col gap-2">
+        <a href={`/api/auth/oauth/google?returnTo=${encodeURIComponent(returnTo)}`} className="press inline-flex min-h-12 items-center justify-center gap-3 rounded-full border border-[var(--color-line-strong)] bg-[var(--color-surface)] px-4 text-[15px] font-semibold hover:border-[var(--color-ink)]">
+          <TechnologyLogo name="google" size={20} />
+          Continue with Google
+        </a>
       </div>}
 
-      {(oauth.google || oauth.github) && <div className="flex items-center gap-3">
+      {oauth.google && <div className="flex items-center gap-3">
         <span className="h-px flex-1 bg-[var(--color-line)]" />
         <span className="text-[12.5px] uppercase tracking-wide text-[var(--color-faint)]">or</span>
         <span className="h-px flex-1 bg-[var(--color-line)]" />

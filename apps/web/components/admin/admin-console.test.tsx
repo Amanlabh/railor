@@ -11,7 +11,7 @@ describe("AdminLoginForm", () => {
         returnTo="/admin"
         onAdminHost
         mainOrigin="https://www.railor.xyz"
-        oauth={{ google: true, github: true }}
+        oauth={{ google: true }}
       />,
     );
 
@@ -19,7 +19,7 @@ describe("AdminLoginForm", () => {
     expect(html).toContain("admin.railor.xyz");
     expect(html).toContain("Sign in to Railor Admin");
     expect(html).toContain("Continue with Google");
-    expect(html).toContain("Continue with GitHub");
+    expect(html).not.toContain("Continue with GitHub");
     expect(html).toContain("Send operator sign-in link");
   });
 
@@ -29,7 +29,7 @@ describe("AdminLoginForm", () => {
         returnTo="/admin"
         onAdminHost
         mainOrigin="https://www.railor.xyz"
-        oauth={{ google: true, github: false }}
+        oauth={{ google: true }}
         signedInEmail="customer@example.com"
       />,
     );

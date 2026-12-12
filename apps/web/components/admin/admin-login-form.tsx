@@ -8,7 +8,7 @@ interface AdminLoginFormProps {
   returnTo: string;
   onAdminHost: boolean;
   mainOrigin: string;
-  oauth: { google: boolean; github: boolean };
+  oauth: { google: boolean };
   initialError?: string;
   signedInEmail?: string | null;
 }
@@ -21,7 +21,7 @@ const ERROR_COPY: Record<string, string> = {
   oauth_denied: "Sign-in was cancelled before completing verification.",
   oauth_state: "Your sign-in session could not be verified. Please try again.",
   oauth_failed: "Could not complete SSO sign-in. Try again or use an operator magic link below.",
-  email_unavailable: "Email delivery is currently unavailable on this server. Use Google/GitHub SSO or check SMTP configuration.",
+  email_unavailable: "Email delivery is currently unavailable on this server. Use Google sign-in or check SMTP configuration.",
   sign_in_unavailable: "Sign-in is temporarily unavailable. Check database migrations or server health and try again.",
   rate_limited: "Too many sign-in attempts. Please wait a few minutes before retrying.",
 };
@@ -121,21 +121,16 @@ export function AdminLoginForm({
         </div>
       ) : null}
 
-      {(oauth.google || oauth.github) && !signedInEmail ? (
+      {oauth.google && !signedInEmail ? (
         <>
           <div className="mt-6 flex flex-col gap-2.5">
-            {(["google", "github"] as const)
-              .filter((p) => oauth[p])
-              .map((provider) => (
-                <a
-                  key={provider}
-                  href={`/api/auth/oauth/${provider}?returnTo=${encodeURIComponent(returnTo)}`}
-                  className="inline-flex min-h-11 items-center justify-center gap-2.5 rounded-xl border border-white/14 bg-white/[0.05] px-4 text-[14px] font-semibold text-white transition hover:border-white/30 hover:bg-white/[0.09]"
-                >
-                  <TechnologyLogo name={provider} size={18} />
-                  {provider === "google" ? "Continue with Google" : "Continue with GitHub"}
-                </a>
-              ))}
+            <a
+              href={`/api/auth/oauth/google?returnTo=${encodeURIComponent(returnTo)}`}
+              className="inline-flex min-h-11 items-center justify-center gap-2.5 rounded-xl border border-white/14 bg-white/[0.05] px-4 text-[14px] font-semibold text-white transition hover:border-white/30 hover:bg-white/[0.09]"
+            >
+              <TechnologyLogo name="google" size={18} />
+              Continue with Google
+            </a>
           </div>
           <div className="my-5 flex items-center gap-3">
             <span className="h-px flex-1 bg-white/10" />

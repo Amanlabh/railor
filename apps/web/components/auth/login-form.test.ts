@@ -6,13 +6,20 @@ vi.mock("next/link", () => ({ default: "a" }));
 vi.mock("@railor/ui", () => ({ Button: "button", TechnologyLogo: () => null }));
 const { LoginForm } = await import("./login-form");
 
-const render = (initialError?: string) => renderToStaticMarkup(
-  React.createElement(LoginForm, { returnTo: "/welcome", oauth: { google: false, github: false }, initialError }),
+const render = (initialError?: string, google = false) => renderToStaticMarkup(
+  React.createElement(LoginForm, { returnTo: "/welcome", oauth: { google }, initialError }),
 );
 
 describe("available login methods", () => {
   beforeEach(() => vi.stubGlobal("React", React));
   afterEach(() => vi.unstubAllGlobals());
+
+  it("offers Google and email without GitHub", () => {
+    const html = render(undefined, true);
+    expect(html).toContain("Continue with Google");
+    expect(html).toContain('type="email"');
+    expect(html).not.toContain("GitHub");
+  });
 
   it("does not offer a demo link", () => {
     expect(render()).not.toContain('href="/api/auth/demo"');

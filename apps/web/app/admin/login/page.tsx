@@ -153,7 +153,6 @@ export default async function AdminLoginPage({
             signedInEmail={session && !session.user.isAdmin ? session.user.email : null}
             oauth={{
               google: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
-              github: Boolean(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET),
             }}
           />
         </div>
