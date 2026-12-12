@@ -28,6 +28,18 @@ export function GET() {
     "",
     ...agentGuidanceLines(),
     "",
+    "## Developer quickstart",
+    `POST ${origin}/v1/corridors/search`,
+    "Authorization: Bearer RAILOR_API_KEY",
+    "Content-Type: application/json",
+    "",
+    '~~~json',
+    '{"entity_country":"IN","destination_country":"AE","asset":"USDC","destination_currency":"AED","customer_type":"business"}',
+    '~~~',
+    "This search moves no funds. Read counts for the breakdown and data for provider eligibility. Treat unknown as insufficient evidence. Check additional requirements before recommending a provider.",
+    `Schema: ${origin}/openapi.json`,
+    "For hosted checkout, use the separate Railor Pay API at https://pay.railor.xyz/docs.",
+    "",
     `## Editorial Transfer & Compliance Guides (${GUIDES.length} Guides)`,
   ];
 

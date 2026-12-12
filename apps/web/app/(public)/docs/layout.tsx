@@ -21,7 +21,7 @@ export default async function DocsLayout({ children }: { children: React.ReactNo
 
       <div className="flex min-w-0 flex-col gap-12">
         {/* .docs-prose (globals.css) gives every docs page its h2 face and inline-code chips. */}
-        <article id={ARTICLE_ID} className="docs-prose flex max-w-3xl flex-col gap-9">
+        <article id={ARTICLE_ID} className="docs-prose flex max-w-3xl flex-col gap-7 sm:gap-9 [&_p]:leading-[1.7] [&_p]:[overflow-wrap:anywhere] [&_li]:leading-relaxed [&_pre]:max-w-full [&_pre]:overflow-x-auto">
           {children}
         </article>
         <DocsPager />

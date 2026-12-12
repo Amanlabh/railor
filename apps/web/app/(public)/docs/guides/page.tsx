@@ -50,8 +50,7 @@ export default function GuidesPage() {
   return (
     <>
       <DocsHeader eyebrow="Getting started" title="Guides">
-        Two short reads before your first integration: how to evaluate a corridor, and how to read
-        what Railor tells you.
+        Start with a customer, the country where their business is registered and the currency their recipient needs. Follow the examples to turn those details into a shortlist of providers.
       </DocsHeader>
 
       <Card className="flex flex-col gap-7 p-6 sm:p-8">

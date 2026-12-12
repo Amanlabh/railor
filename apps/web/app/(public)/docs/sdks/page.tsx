@@ -47,10 +47,14 @@ export default async function SdkDocs() {
   return (
     <>
       <DocsHeader eyebrow="Reference" title={<><TechnologyLogoStack names={["TypeScript", "Python"]} size={30} /> Railor SDKs</>} badge={<StageBadge stage="beta" />}>
-        The SDK surface mirrors the REST tree, so a method name is a path and nothing has to be
-        learned twice. Inputs are idiomatic (camelCase in TypeScript, snake_case in Python);
-        responses come back exactly as the API sent them, evidence and confidence included.
+        Use TypeScript or Python to run the same searches as the REST API. TypeScript takes camelCase arguments and Python takes snake_case. Compare a single route in both clients before integrating it into a batch job.
       </DocsHeader>
+
+      <section className="space-y-3 rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)] p-5 sm:p-6">
+        <h2 className="text-xl font-semibold">Check your first integration</h2>
+        <p>Run the same search with the SDK and the REST example. Keep the credential, entity country, destination country and currency identical. Compare the provider counts first.</p>
+        <p>If they differ, log the non-sensitive request fields and check their casing. When storing your results, use the provider slug instead of its position in the list.</p>
+      </section>
 
       <section className="flex flex-col gap-3">
         <h2 className="text-[20px] font-semibold">Install</h2>

@@ -35,10 +35,14 @@ export default async function McpDocs() {
   return (
     <>
       <DocsHeader eyebrow="Reference" title={<><TechnologyLogo name="MCP" size={34} /> Railor MCP server</>}>
-        Read-only tools over the same capability graph. Every response carries <code>source</code>,{" "}
-        <code>verified_at</code> and <code>confidence</code>, so an agent can tell a sourced fact
-        from a guess — and Railor never returns the second.
+        Give your assistant read-only access to Railor. Ask it to compare providers for one route and cite the source, verification date and confidence for each recommendation.
       </DocsHeader>
+
+      <section className="space-y-3 rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)] p-5 sm:p-6">
+        <h2 className="text-xl font-semibold">Try a question with a verifiable answer</h2>
+        <p>Ask your assistant to find providers for an Indian business sending USDC to a recipient who needs AED in the UAE. Request a source and date next to each result.</p>
+        <p>Then ask which requirements still need confirmation. If the answer treats an unknown result as eligible, inspect the tool response before using the shortlist.</p>
+      </section>
 
       <section className="flex flex-col gap-3">
         <h2 className="text-[20px] font-semibold">Install</h2>

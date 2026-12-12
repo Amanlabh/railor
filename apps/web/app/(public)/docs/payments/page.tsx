@@ -50,8 +50,14 @@ export default async function PaymentsDocs() {
   return (
     <>
       <DocsHeader eyebrow="Money movement" title="Payments" badge={<StageBadge stage="beta" />}>
-        Railor sends payouts through the provider accounts <em>you</em> connect — Railor never holds funds. Every payment is evaluated against your active policy, routed across eligible providers, submitted with an idempotency key recorded before the call, and tracked to settlement by provider webhooks and reconciliation.
+        Send payouts through your connected provider accounts. Railor checks your policy before submission and tracks each payout through provider updates. Your provider holds the funds.
       </DocsHeader>
+
+      <section className="space-y-3 rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)] p-5 sm:p-6">
+        <h2 className="text-xl font-semibold">A payout timed out. What now?</h2>
+        <p>Suppose your request for invoice 2041 times out after submission. The provider may have accepted it. Keep the original payment reference and idempotency key together.</p>
+        <p>If the payment is marked unknown, wait for reconciliation. Creating another payment with a fresh key could pay the same invoice twice.</p>
+      </section>
       <p role="status" className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper)] p-4 text-sm">{BENEFICIARIES_UNAVAILABLE_MESSAGE} Beneficiary endpoints and payment create/submit currently return <code>403 beneficiaries_disabled</code>. Existing history, cancellation and reconciliation remain available.</p>
 
       <section className="flex flex-col gap-3">

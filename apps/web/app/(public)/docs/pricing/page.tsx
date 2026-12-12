@@ -33,7 +33,14 @@ export default function PricingDocsPage() {
     };
   });
   return <>
-    <DocsHeader eyebrow="Product / pricing" title="Pricing, without the guesswork.">What each number means, which costs are included, and why a low headline fee is not always the cheapest complete route.</DocsHeader>
+    <DocsHeader eyebrow="Product / pricing" title="Compare the full cost of a transfer">        Compare what the recipient gets for the same amount sent. Check the exchange rate, fees and price source before choosing a provider.
+      </DocsHeader>
+
+      <section className="space-y-3 rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)] p-5 sm:p-6">
+        <h2 className="text-xl font-semibold">Compare two quotes</h2>
+        <p>Suppose you have a total budget of 1,000 USD. One provider deducts a 5 USD fee and converts the remainder. Another provider converts the full amount at a different exchange rate.</p>
+        <p>Compare 995 times the first rate with 1,000 times the second rate. Deduct any recipient fees in the payout currency. Use rates from the same time and check whether either quote has expired.</p>
+      </section>
     <section id="sources" className="scroll-mt-24 space-y-4"><h2>How prices and sources work</h2><p>Every price carries one of four labels, so you always know how far to trust it.</p>
       <DataStatusLegend />
       <details className="rounded-xl border border-[var(--color-line)] p-4"><summary className="cursor-pointer font-semibold">Every source type, in detail</summary>

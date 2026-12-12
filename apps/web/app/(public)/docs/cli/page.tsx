@@ -13,10 +13,14 @@ export default function CliDocs() {
   return (
     <>
       <DocsHeader eyebrow="Reference" title="Railor CLI" badge={<StageBadge stage="beta" />}>
-        A thin client over the same /v1 endpoints the app and the SDKs use — every command maps
-        onto one HTTP call, and <code>--json</code> on any of them prints exactly what that call
-        returned.
+        Check a route from your terminal before writing an integration. Add <code>--json</code> to inspect the underlying API response or pipe it into a script.
       </DocsHeader>
+
+      <section className="space-y-3 rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)] p-5 sm:p-6">
+        <h2 className="text-xl font-semibold">Save a reproducible test case</h2>
+        <p>Run a search with a test key and save the JSON output alongside the request fields. Keep credentials out of shell history and shared files.</p>
+        <p>When the result changes, check the provider and evidence date before comparing rows. A new provider can change the order even when the previous options still qualify.</p>
+      </section>
 
       <section className="flex flex-col gap-3">
         <h2 className="text-[20px] font-semibold">Install &amp; authenticate</h2>

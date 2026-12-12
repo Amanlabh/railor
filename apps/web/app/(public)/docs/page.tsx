@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 const NEXT_STEPS: Array<{ href: string; title: string; blurb: string; icon: LucideIcon }> = [
   { href: "/docs/api", title: "API reference", blurb: "Endpoints, authentication, errors.", icon: Code2 },
   { href: "/docs/mcp", title: "MCP server", blurb: "Let an agent ask the same questions.", icon: Zap },
-  { href: "/docs/sdks", title: "SDKs", blurb: "TypeScript and Python shapes.", icon: Package },
+  { href: "/docs/sdks", title: "SDKs", blurb: "Run a search in TypeScript or Python.", icon: Package },
 ];
 
 export default async function DocsIndex() {
@@ -27,10 +27,16 @@ export default async function DocsIndex() {
 
   return (
     <>
-      <DocsHeader eyebrow="Getting started" title="60 seconds to a real answer">
-        Ask about a route. Railor tells you who can serve it, what it costs and why, with sources.
+      <DocsHeader eyebrow="Getting started" title="Check a payment route">
+        An Indian business wants to send USDC to the UAE and have the recipient receive AED. Find out which providers support that route and what paperwork they require. This search moves no funds.
       </DocsHeader>
 
+      <nav aria-label="Machine-readable documentation" className="flex flex-wrap gap-5 text-sm underline underline-offset-4">
+        <a href="/openapi.json">OpenAPI schema</a>
+        <a href="/llms.txt">AI index</a>
+        <a href="/llms-full.txt">Full text</a>
+        <a href="https://pay.railor.xyz/docs">Railor Pay checkout docs</a>
+      </nav>
       <AnswerFlow />
 
       <section className="flex flex-col gap-4">
@@ -38,7 +44,8 @@ export default async function DocsIndex() {
         <CapabilityCards />
       </section>
 
-      <h2 className="text-[20px] font-semibold">Your first call</h2>
+      <h2 className="text-[20px] font-semibold">Search for providers</h2>
+      <p>Use a test key on your server. Replace <code>RAILOR_API_KEY</code> in the sample if you see a placeholder. Set <code>entity_country</code> to the business registration country and <code>destination_currency</code> to the currency the recipient wants.</p>
 
       <CodeSample
         apiKey={key ?? undefined}
@@ -75,6 +82,7 @@ export default async function DocsIndex() {
   }),
 })
 
+if (!res.ok) throw new Error("Railor returned " + res.status)
 const { data, counts, providers_checked } = await res.json()`,
           },
           {
@@ -93,6 +101,7 @@ res = httpx.post(
         "customer_type": "business",
     },
 )
+res.raise_for_status()
 print(res.json()["counts"])`,
           },
         ]}
@@ -100,14 +109,15 @@ print(res.json()["counts"])`,
       />
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-[20px] font-semibold">What comes back</h2>
+        <h2 className="text-[20px] font-semibold">Read the result</h2>
+        <p>Start with <code>counts</code>. In this example, two providers support the route and three require extra checks. Open each result in <code>data</code> to review the evidence. An unknown result means the evidence is incomplete.</p>
         <ul className="grid gap-2 text-[14px] text-[var(--color-ink-soft)] sm:grid-cols-2">
           {["A verdict per provider", "The reasons, and what would change them", "A confidence score", "Evidence, with when it was last checked"].map((item) => (
             <li key={item} className="flex items-center gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] px-3 py-2.5"><span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-orange)]" />{item}</li>
           ))}
         </ul>
         <details className="group rounded-[var(--radius-card)] border border-[var(--color-line)] bg-[var(--color-surface)] p-1 [&_summary::-webkit-details-marker]:hidden">
-          <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl px-3 py-2.5 text-[14px] font-semibold">See a full response <span aria-hidden className="text-[var(--color-faint)] transition-transform duration-200 group-open:rotate-90">›</span></summary>
+          <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl px-3 py-2.5 text-[14px] font-semibold">See a sample response <span aria-hidden className="text-[var(--color-faint)] transition-transform duration-200 group-open:rotate-90">›</span></summary>
         <CodeSample
           variants={[
             {

@@ -44,10 +44,14 @@ export default async function ApiDocs() {
   return (
     <>
       <DocsHeader eyebrow="Reference" title="Railor API">
-        Stripe-shaped: bearer authentication, snake_case fields, <code>object</code> discriminators
-        and an evidence envelope on every claim. Endpoints not yet built are listed as such rather
-        than documented as if they exist.
+        Send a bearer token with each request. Use the endpoint examples below to check required fields, interpret the response and decide when to retry.
       </DocsHeader>
+
+      <section className="space-y-3 rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)] p-5 sm:p-6">
+        <h2 className="text-xl font-semibold">Debug a search that returns no matches</h2>
+        <p>Check the HTTP status before reading the response body. For a 401, verify the bearer token on your server. For a successful search, compare providers_checked with counts.</p>
+        <p>If providers were checked but none support the route, inspect the individual reasons. Changing a country code just to get a match would give the customer an invalid recommendation.</p>
+      </section>
 
       <section className="flex flex-col gap-3">
         <h2 className="text-[20px] font-semibold">Authentication</h2>
