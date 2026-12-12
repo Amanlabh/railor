@@ -3,7 +3,6 @@ import { BandVideo } from "../motion/band-video";
 import { ArrowRight, Bot, Code2, Package } from "lucide-react";
 import { DeveloperDemo } from "./developer-demo";
 import styles from "./home.module.css";
-import { PLAN_LIMITS } from "../../../lib/plans";
 
 export function DevelopersSection() {
   return (
@@ -32,16 +31,12 @@ export function DevelopersSection() {
   );
 }
 
-const FAQS: Array<{ q: string; a: React.ReactNode }> = [
-  { q: "What is Railor?", a: <>Railor is an international money transfer comparison tool. Enter your amount and currencies to compare fees, exchange rates, delivery times and the estimated payout for each available provider. <Link href="/company">About Railor</Link>.</> },
-  { q: "Can Railor compare payroll costs across countries?", a: <>Yes. Teams with business access can upload a payroll spreadsheet or payslips to compare estimated costs and local payouts for each employee. They can also match provider reports to bank statements. <Link href="/business#payroll">See payroll pricing and payment audits</Link>.</> },
-  { q: "Is Railor free?", a: <>Yes. Prices are free to see with a free Railor account — no card needed. Your free account also includes up to 3 saved routes, a monitored route and {PLAN_LIMITS.free.apiRequests} API requests a month.</> },
-  { q: "Does Railor send the money?", a: <>No. Railor never holds your money — you send with the provider you choose, and Railor shows you which option is best and why.</> },
-  { q: "Where do the prices come from?", a: <>Live public quotes from providers, their published fee schedules, and dated consumer estimates from comparison feeds. Each price is labelled with its source. <Link href="/docs/pricing#sources">Read how prices work</Link>.</> },
-  { q: "How fresh are the prices?", a: <>The calculator refreshes every minute while you have it open, and every price shows when it was checked.</> },
-  { q: "Why don’t I see a provider I know?", a: <>Some services only serve businesses, freelancers or certain countries. Railor hides prices your profile can’t use and tells you how many were hidden and why.</> },
-  { q: "Can I use Railor from my own app or AI tool?", a: <>Yes. Create a free account to get a test API key. There are TypeScript and Python SDKs and an MCP server for AI tools. <Link href="/docs">See the docs</Link>.</> },
-  { q: "What happens to my data?", a: <>Signing up needs only your email. What you save stays private to your account and is never sold. <Link href="/legal/privacy">Privacy policy</Link>.</> },
+const FAQS = [
+  { q: "What is Railor?", a: <>Railor helps you compare international money transfers. Enter an amount and two currencies to see fees, exchange rates, delivery times and what your recipient could get. <Link href="/company">About Railor</Link>.</> },
+  { q: "Is Railor free?", a: <>Yes. You can compare transfers for free. The provider you choose may charge fees. <Link href="/pricing">See Railor plans</Link>.</> },
+  { q: "Does Railor send or hold my money?", a: <>No. You complete the transfer directly with the provider. Check the final rate, fees and payout on its website before you pay.</> },
+  { q: "Where do the rates come from, and how current are they?", a: <>Railor uses live quotes, published fees and dated estimates. Check the source and timestamp beside each price to see when it was collected. <Link href="/docs/pricing#sources">How prices work</Link>.</> },
+  { q: "Can I compare payroll costs across countries?", a: <>Yes. Teams with business access can upload a spreadsheet or payslips and compare the cost and local payout for each employee. <Link href="/business#payroll">Explore payroll pricing</Link>.</> },
 ];
 
 export function FaqSection() {
@@ -54,8 +49,8 @@ export function FaqSection() {
             <h2 id="faq-title" className={styles.title}>Questions, answered.</h2>
           </div>
           <div className={styles.faqList}>
-            {FAQS.map((item, index) => (
-              <details key={item.q} className={styles.faqItem} open={index === 0}>
+            {FAQS.map((item) => (
+              <details key={item.q} className={styles.faqItem}>
                 <summary>{item.q}<span className={styles.faqIcon} aria-hidden /></summary>
                 <p className={styles.faqAnswer}>{item.a}</p>
               </details>
