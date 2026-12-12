@@ -2,7 +2,7 @@
 
 **Compare international money transfers and see what actually arrives.**
 
-[Railor](https://www.railor.xyz) is a price comparison site for sending and receiving money across borders. Enter an amount and two currencies to compare the exchange rate, the fee and what the recipient gets from banks, transfer apps, cash services, brokers and stablecoin rails.
+[Railor](https://www.railor.xyz) is a free international money transfer comparison tool. It tracks 400+ providers worldwide. Enter an amount and two currencies to compare exchange rates, fees and recipient payouts across banks, transfer apps, cash services, brokers and stablecoin routes. The available providers depend on the route and amount.
 
 - **People** sending money to family or paying costs abroad
 - **Freelancers** getting paid by clients in another country
@@ -11,7 +11,7 @@
 
 Each price shows its source and the time it was seen. When Railor does not know a value, it says so. Comparing is free.
 
-Railor is a comparison platform, not a bank or a payment provider. It never holds or moves your money. Railor (railor.xyz) is not affiliated with Railor.eu, the Lithuanian e-money company.
+Railor never holds or moves your money. You complete the transfer with your chosen provider. [About Railor](https://www.railor.xyz/company) lists the project's official profiles and explains how its tools work.
 
 [Compare prices](https://www.railor.xyz/prices) · [Guides](https://www.railor.xyz/guides) · [API docs](https://www.railor.xyz/docs/api) · [MCP server](https://www.railor.xyz/docs/mcp)
 

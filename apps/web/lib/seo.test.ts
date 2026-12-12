@@ -5,7 +5,7 @@ import sitemap from "../app/sitemap";
 import { COUNTRY_SEO_PAGES, buildCountrySeoPage, countrySeoPath } from "./country-seo";
 import { SEO_PAGES } from "./seo-pages";
 import { absoluteUrl, isPrivatePath, pageMetadata } from "./seo";
-import { organizationJsonLd, websiteJsonLd, webApplicationJsonLd, breadcrumbJsonLd, faqJsonLd, itemListJsonLd } from "./seo-schema";
+import { aboutRailorJsonLd, organizationJsonLd, websiteJsonLd, webApplicationJsonLd, breadcrumbJsonLd, faqJsonLd, itemListJsonLd } from "./seo-schema";
 
 describe("canonical URLs", () => {
   it("uses Railor as the only brand name across homepage entities", () => {
@@ -23,6 +23,15 @@ describe("canonical URLs", () => {
     expect(tool.publisher["@id"]).toBe(organizationJsonLd()["@id"]);
     expect(tool.description).toContain("Railor is a free international money transfer comparison tool");
     expect(tool.featureList).toContain("Multi-country payroll pricing");
+  });
+
+  it("links the About page to the same Railor organization, application and site", () => {
+    const page = aboutRailorJsonLd();
+    expect(page["@type"]).toBe("AboutPage");
+    expect(page.mainEntity.mainEntityOfPage["@id"]).toBe(page["@id"]);
+    expect(page.mainEntity["@id"]).toBe(page.about.publisher["@id"]);
+    expect(page.isPartOf.about["@id"]).toBe(page.about["@id"]);
+    expect(JSON.stringify(page)).not.toContain("railor.eu");
   });
 
   it("never carries a query string, fragment or double slash", () => {

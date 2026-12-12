@@ -166,7 +166,7 @@ Search Console is already verified; do not create another property. Things only 
 
 ## 10. AI assistants and agents
 
-**In the code.** Every AI bot may read public pages, training crawlers included; only SEO harvesters, data resellers and scraping tools are refused (`lib/bot-guard.ts`). Live price endpoints still answer only this site's own pages. `/llms.txt`, `/llms-full.txt`, the About page and Organization JSON-LD say that railor.xyz is not affiliated with railor.eu. `server.json` at the repository root describes the MCP server for the official registry. IndexNow runs daily from Cloud Scheduler (`railor-indexnow`), so Bing gets new URLs without extra work.
+**In the code.** Every AI bot may read public pages, training crawlers included; only SEO harvesters, data resellers and scraping tools are refused (`lib/bot-guard.ts`). Live price endpoints still answer only this site's own pages. The AI summaries and Organization JSON-LD identify Railor by its service and canonical address. The About page links the organization, application, website and public profiles and distinguishes Railor from the unrelated European payments company. `server.json` at the repository root describes the MCP server for the official registry. IndexNow runs daily from Cloud Scheduler (`railor-indexnow`), so Bing gets new URLs without extra work.
 
 **Needs an account holder (once).**
 

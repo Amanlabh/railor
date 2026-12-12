@@ -3,8 +3,8 @@ import { COUNTRY_TERMS } from "@railor/core/vocab";
 
 export const SITE_NAME = "Railor";
 export const SITE_TAGLINE = "Compare Global Money Transfer Rates, Fees & Payouts";
-/** Another payments business also trades as Railor (railor.eu), so search and AI answers need telling the two apart. */
-export const NAME_DISAMBIGUATION = "Railor compares international money transfers. You complete the transfer with your chosen provider. Railor operates independently of the Lithuanian payments company at railor.eu.";
+/** Identify the comparison tool by its function and canonical address. */
+export const NAME_DISAMBIGUATION = "Railor is the international money transfer comparison tool at www.railor.xyz. Railor shows estimated payouts. The provider you choose handles the transfer.";
 export const SITE_DESCRIPTION = `Railor is a free international money transfer comparison tool. Compare exchange rates, fees and recipient payouts across ${COUNTRY_TERMS.length} countries.`;
 /** What the product is, in the words people search with. Each one also appears in the homepage's own text. */
 export const PRODUCT_TERMS = ["money transfer", "exchange rates", "stablecoin"];

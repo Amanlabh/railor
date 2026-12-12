@@ -21,7 +21,9 @@ export function sitemapEntries(): MetadataRoute.Sitemap {
   return [
     ...SEO_PAGES.map((page) => ({ url: absoluteUrl(page.path), lastModified: page.updated })),
     ...COUNTRY_SEO_PAGES.map((country) => ({ url: absoluteUrl(countrySeoPath(country.slug)), lastModified: country.updated })),
-    ...STATIC_PAGES.map((path) => ({ url: absoluteUrl(path) })),
+    ...STATIC_PAGES.map((path) => ({ url: absoluteUrl(path),
+      ...(path === "/" || path === "/company" ? { lastModified: "2026-12-13" } : {}),
+    })),
     ...HELP_TOPICS.map((topic) => ({ url: absoluteUrl(`/help/${topic.slug}`) })),
     ...HELP_ARTICLES.map((article) => ({ url: absoluteUrl(helpHref(article)) })),
     ...GUIDES.map((guide) => ({ url: absoluteUrl(`/guides/${guide.slug}`), lastModified: guide.updated })),

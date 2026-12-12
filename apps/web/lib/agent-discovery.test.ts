@@ -125,7 +125,8 @@ describe("llms.txt", () => {
     expect(text).not.toContain("agent-card");
   });
 
-  it("tells Railor at railor.xyz apart from the other business of the same name", async () => {
+  it("identifies the Railor comparison tool by its canonical host", async () => {
+    expect(NAME_DISAMBIGUATION).toContain("www.railor.xyz");
     expect(await llmsRoute().text()).toContain(NAME_DISAMBIGUATION);
     expect(await llmsFullRoute().text()).toContain(NAME_DISAMBIGUATION);
     expect(organizationJsonLd().disambiguatingDescription).toBe(NAME_DISAMBIGUATION);

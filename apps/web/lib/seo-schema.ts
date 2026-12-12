@@ -1,7 +1,6 @@
 import { contactEmail } from "./security";
 import { NAME_DISAMBIGUATION, PRODUCT_TERMS, SITE_DESCRIPTION, SITE_NAME, absoluteUrl, siteOrigin } from "./seo";
 import { socialProfiles } from "./social";
-import { COUNTRY_PAGE_COUNT } from "./coverage-counts";
 
 const CONTEXT = "https://schema.org";
 
@@ -21,7 +20,8 @@ export function organizationJsonLd() {
     name: SITE_NAME,
     url: siteOrigin(),
     logo: absoluteUrl("/icon.png"),
-    description: `Railor compares international payment routes across ${COUNTRY_PAGE_COUNT} countries: live exchange rates, fees, payout speeds and stablecoin cash-out rails. Railor is a comparison platform, not a bank or a payment provider.`,
+    mainEntityOfPage: { "@id": absoluteUrl("/company") + "#page" },
+    description: SITE_DESCRIPTION,
     disambiguatingDescription: NAME_DISAMBIGUATION,
     knowsAbout: PRODUCT_TERMS,
     ...(socialProfiles().length ? { sameAs: socialProfiles() } : {}),
@@ -58,6 +58,17 @@ export function webApplicationJsonLd() {
     description: SITE_DESCRIPTION,
     featureList: ["International money transfer comparison", "Invoice payout checks", "Multi-country payroll pricing", "Payment reconciliation"],
     publisher: { "@id": `${siteOrigin()}/#organization` },
+  };
+}
+
+export function aboutRailorJsonLd() {
+  return {
+    ...webPageJsonLd({ name: "About Railor", path: "/company", description: SITE_DESCRIPTION }),
+    "@type": "AboutPage",
+    "@id": absoluteUrl("/company") + "#page",
+    mainEntity: organizationJsonLd(),
+    about: webApplicationJsonLd(),
+    isPartOf: websiteJsonLd(),
   };
 }
 
