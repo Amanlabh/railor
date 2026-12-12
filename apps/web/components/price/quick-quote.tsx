@@ -10,6 +10,8 @@ import { ProfileGlyph } from "../app/nav-icons";
 import { ProfileGlassSwitch } from "../ui/liquid-glass";
 import { ProviderLogo } from "../app/provider-logo";
 import { headlineRows } from "../../lib/headline-price";
+import { useRecordResult } from "../app/result-history";
+import { comparisonResult } from "../../lib/recent-views";
 import { contextParams, priceResponseMatches } from "../../lib/price-response";
 import { priceView } from "../../lib/price-view";
 import { benchmarkCost } from "../../lib/price-cost";
@@ -105,7 +107,8 @@ export function QuickQuote({ variant, currencies, initial, initialResult, initia
   const [now, setNow] = useState(serverTime);
   const [spin, setSpin] = useState(0);
   const controller = useRef<AbortController | null>(null);
-  const firstRun = useRef(true);
+  const lastInput = useRef("");
+  const record = useRecordResult();
 
   const amount = Number(amountText);
   const valid = Boolean(from && to && from !== to && amount > 0);
@@ -133,7 +136,13 @@ export function QuickQuote({ variant, currencies, initial, initialResult, initia
   const compareHref = `${compareBase}?${query}`;
   const invoiceHref = `/app/freelancer?${new URLSearchParams({ from: "prices", amount: amount > 0 ? String(amount) : "", currency: from, method: context.paymentMethod ?? "local_bank" })}#invoice`;
 
-  const load = useCallback(async () => {
+  function recordComparison() {
+    if (!result || !top || error || cardComingSoon) return;
+    const summary = comparisonResult(result, new URLSearchParams(query), top);
+    if (summary) record(summary);
+  }
+
+  const load = useCallback(async (intentional = false) => {
     if (!valid || cardComingSoon) return;
     controller.current?.abort();
     const ctl = new AbortController();
@@ -145,6 +154,10 @@ export function QuickQuote({ variant, currencies, initial, initialResult, initia
       const body = (await res.json().catch(() => ({}))) as (PriceCheckResult) & { error?: string };
       if (controller.current !== ctl || ctl.signal.aborted) return;
       if (!res.ok) throw new Error(body.error ?? "Prices couldn’t load right now.");
+      if (intentional && priceResponseMatches(body, request)) {
+        const summary = comparisonResult(body, q);
+        if (summary) record(summary);
+      }
       setResponse(body);
       setError("");
       setFetchedAt(Date.now());
@@ -156,17 +169,24 @@ export function QuickQuote({ variant, currencies, initial, initialResult, initia
     } finally {
       if (controller.current === ctl) setLoading(false);
     }
-  }, [valid, cardComingSoon, from, to, amount, context]);
+  }, [valid, cardComingSoon, from, to, amount, context, request, record]);
 
   // Any change re-quotes after a short pause (typing doesn't fire a request per key).
   useEffect(() => {
-    if (firstRun.current) {
-      firstRun.current = false;
+    const key = JSON.stringify([from, to, amountText, context]);
+    if (lastInput.current === key) {
+      // Strict Mode may have just cancelled the initial request on cleanup.
+      if (!response && !error && controller.current?.signal.aborted) void load();
+      return;
+    }
+    const initialLoad = !lastInput.current;
+    lastInput.current = key;
+    if (initialLoad) {
       if (!initialResult && !initialError) void load();
       return;
     }
     controller.current?.abort();
-    const timer = window.setTimeout(() => void load(), 350);
+    const timer = window.setTimeout(() => void load(true), 350);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [from, to, amountText, context]);
@@ -278,14 +298,14 @@ export function QuickQuote({ variant, currencies, initial, initialResult, initia
           <div role="alert" className={styles.error}>
             <CircleAlert size={16} aria-hidden />
             <span>{error}</span>
-            <button type="button" className="press" onClick={() => void load()}><RefreshCw size={13} aria-hidden />Try again</button>
+            <button type="button" className="press" onClick={() => void load(true)}><RefreshCw size={13} aria-hidden />Try again</button>
           </div>
         ) : !valid ? (
           <p className={styles.hint}>{from === to ? "Pick two different currencies." : "Enter an amount above zero."}</p>
         ) : (
           <div className={styles.heroPick} aria-busy={pending || undefined}>
             {top ? (
-              <Link href={compareHref} className={`${styles.heroBest} press`} data-estimate={topIsEstimate || undefined} aria-label={`${top.providerName.split(" · ")[0]}: ${money(top.recipientAmount)} ${to} arrives. See every option`}>
+              <Link href={compareHref} onClick={recordComparison} className={`${styles.heroBest} press`} data-estimate={topIsEstimate || undefined} aria-label={`${top.providerName.split(" · ")[0]}: ${money(top.recipientAmount)} ${to} arrives. See every option`}>
                 <ProviderLogo slug={top.providerSlug} name={top.providerName} src={top.logoUrl} size={38} />
                 <span className={styles.heroBestName}>
                   <span>
@@ -326,7 +346,7 @@ export function QuickQuote({ variant, currencies, initial, initialResult, initia
           </div>
         )}
 
-        <Link href={compareHref} className={`${styles.compare} press`} aria-disabled={!valid || undefined} onClick={(event) => { if (!valid) event.preventDefault(); }}>
+        <Link href={compareHref} className={`${styles.compare} press`} aria-disabled={!valid || undefined} onClick={(event) => { if (!valid) event.preventDefault(); else recordComparison(); }}>
           {options.length > 1 ? `Compare all ${options.length} options` : "See the full comparison"}
           <ArrowRight size={17} aria-hidden />
         </Link>

@@ -28,7 +28,7 @@ import { NavGlyph, type NavIconKey } from "./nav-icons";
 import mobileStyles from "./mobile-navigation.module.css";
 import walletStyles from "./wallet/wallet.module.css";
 import { formatCents, WALLET_CHANGED } from "../../lib/wallet-options";
-import { recordRecentView } from "../../lib/recent-views";
+import { HistoryScope } from "./result-history";
 import { AGENT_NAME, AGENT_PRODUCTS } from "../../lib/agent/brand";
 import sidebarStyles from "./workspace-sidebar.module.css";
 
@@ -72,8 +72,8 @@ export const NAV_GROUPS: Array<{ title: string | null; glyph?: NavIconKey; items
     { href: "/app/approvals", label: "Needs review", glyph: "company", ...(COMING_SOON.approvals ? { stage: "soon" as const } : {}) },
     { href: "/app/decisions", label: "Check history", glyph: "activity" },
   ] },
-  { title: "Activity", glyph: "activity", items: [
-    { href: "/app/payments", label: "Payments", glyph: "activity" },
+  { title: "History", glyph: "activity", items: [
+    { href: "/app/payments", label: "History", glyph: "activity" },
     { href: "/app/changes", label: "Changes", glyph: "activity" },
     { href: "/app/monitoring", label: "Monitoring", glyph: "activity", hidden: true },
     { href: "/app/evidence", label: "Evidence", glyph: "invoice", hidden: true },
@@ -101,7 +101,7 @@ const PRIMARY_NAV: Array<{ title: string; items: NavItem[] }> = [
     { href: "/app/freelancer", label: "Invoice route", glyph: "invoice" },
     { href: "/app/payroll", label: "Payroll pricing", glyph: "payroll" },
     { href: "/app/audit", label: "Payment audit", glyph: "company" },
-    { href: "/app/payments", label: "Activity", glyph: "activity" },
+    { href: "/app/payments", label: "History", glyph: "activity" },
     { href: "/app/agent", label: "AI route finder", glyph: "agent", stage: COMING_SOON.agent ? "soon" : "beta" },
     { href: "/app/directory", label: "Provider directory", glyph: "directory" },
   ] },
@@ -120,7 +120,7 @@ function isPrimaryNavActive(pathname: string, sidebarArea: string, item: NavItem
     return true;
   }
   if (item.href === "/app/audit" && sidebarArea === "Company") return true;
-  if (item.href === "/app/payments" && sidebarArea === "Activity") return true;
+  if (item.href === "/app/payments" && sidebarArea === "History") return true;
   return sidebarArea === item.label;
 }
 
@@ -153,6 +153,7 @@ export function AppShell({
   planUsage,
   palette,
   guest = false,
+  historyScope = "",
 }: {
   children: React.ReactNode;
   orgName: string;
@@ -173,6 +174,7 @@ export function AppShell({
   palette: Array<{ id: string; label: string; group: string; href: string; hint?: string; keywords?: string }>;
   /** A visitor without an account: only Convert currencies opens; the rest asks them to sign in. */
   guest?: boolean;
+  historyScope?: string;
 }) {
   const [gate, setGate] = useState<GateTarget | null>(null);
   const lock = (href: string) => guest && href !== "/app/prices";
@@ -209,10 +211,6 @@ export function AppShell({
   const compact = collapsed && !mobileOpen;
 
   useEffect(() => setMobileOpen(false), [pathname]);
-  useEffect(() => {
-    if (guest || typeof window === "undefined") return;
-    recordRecentView(pathname, window.location.search);
-  }, [guest, pathname]);
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
@@ -491,7 +489,7 @@ export function AppShell({
           </button>
           <Link href={guest ? "/" : "/app"} aria-label={guest ? "Railor home" : "Railor overview"} className="mr-1 shrink-0 md:hidden"><RailorMark size={23} /></Link>
           <div className="mr-auto hidden min-w-0 items-center gap-2 text-[12px] lg:flex">
-            {paymentAuditPath ? (
+            {paymentAuditPath || pathname === "/app/payments" ? (
               <span className="truncate font-semibold">{currentPage}</span>
             ) : (
               <>
@@ -534,7 +532,7 @@ export function AppShell({
         <main id="main" className={cn("min-w-0 flex-1 px-4 py-6 sm:px-7 sm:py-8", mobileStyles.main)}>
           {/* Keyed by path so each workspace page lands with the same short rise (CSS; reduced-motion aware). */}
           <div key={pathname} className="railor-page-in mx-auto max-w-[1320px]">
-            {children}
+            <HistoryScope.Provider value={historyScope}>{children}</HistoryScope.Provider>
           </div>
         </main>
       </div>

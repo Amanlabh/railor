@@ -13,18 +13,20 @@ const makeItem = (idx: number): RecentHistoryItem => ({
   source: "workspace",
 });
 
-describe("PaymentHistory (last 10 viewed + payments disabled)", () => {
-  it("shows the live-payments-disabled notice and caps displayed history strictly to the last 10 items", () => {
+describe("PaymentHistory (completed results)", () => {
+  it("shows the latest 10 results without a payment status panel", () => {
     const html = renderToStaticMarkup(
       <PaymentHistory initialItems={Array.from({ length: 14 }, (_, i) => makeItem(i + 1))} />,
     );
 
-    expect(html).toContain("Live payments are currently disabled");
-    expect(html).toContain("Payments paused");
+    expect(html).toContain("Recent results");
+    expect(html).not.toContain("Payments paused");
     expect(html).toContain("10 / 10");
     // Newest 10 (#14 down to #5) appear; oldest (#1..#4) are trimmed out
     expect(html).toContain("Price check #14");
-    expect(html).toContain("Price check #5");
+    expect(html).toContain("Show 3 more");
+    expect(html).toContain("Price check #8");
+    expect(html).toContain("Find in history");
     expect(html).not.toContain("Price check #4");
     expect(html).not.toContain("Completed payments");
     expect(html).not.toContain("Production payment records");

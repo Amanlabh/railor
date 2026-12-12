@@ -9,7 +9,7 @@ export const RULE_PATHS = ["/app/policies", "/app/decisions", "/app/approvals", 
 export const ACTIVITY_PATHS = ["/app/payments", "/app/changes", "/app/monitoring", "/app/evidence", "/app/discovery", "/app/beneficiaries", "/app/routing", "/app/readiness"];
 export const DEVELOPER_PATHS = ["/app/developers", "/app/connectors", "/app/settings/connections"];
 
-export type WorkspaceArea = "Home" | "Saved" | "Transfer" | "Routes" | "Company" | "Activity" | "Developers" | "Agent" | "Settings";
+export type WorkspaceArea = "Home" | "Saved" | "Transfer" | "Routes" | "Company" | "History" | "Developers" | "Agent" | "Settings";
 
 export const matchesPath = (pathname: string, path: string) => pathname === path || pathname.startsWith(`${path}/`);
 
@@ -20,7 +20,7 @@ export function workspaceArea(pathname: string): WorkspaceArea {
   if (ROUTE_PATHS.some((path) => matchesPath(pathname, path))) return "Routes";
   if (RULE_PATHS.some((path) => matchesPath(pathname, path))) return "Company";
   if (DEVELOPER_PATHS.some((path) => matchesPath(pathname, path))) return "Developers";
-  if (ACTIVITY_PATHS.some((path) => matchesPath(pathname, path))) return "Activity";
+  if (ACTIVITY_PATHS.some((path) => matchesPath(pathname, path))) return "History";
   if (matchesPath(pathname, "/app/agent") || matchesPath(pathname, "/app/ask") || matchesPath(pathname, "/app/sunday")) return "Agent";
   return "Settings";
 }

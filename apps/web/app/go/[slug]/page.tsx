@@ -27,7 +27,8 @@ export default async function GoPage({ params, searchParams }: { params: Promise
   const org = session?.organization?.id;
   if (org) {
     const pair = (value: string | undefined) => (value && /^[A-Za-z]{3}$/.test(value) ? value.toUpperCase() : null);
-    after(() => recordProviderOpened(org, session.user.id, { provider: key, name, from: pair(query.from), to: pair(query.to) }).catch(() => undefined));
+    const amount = Number(query.amount);
+    after(() => recordProviderOpened(org, session.user.id, { provider: key, name, ...(amount > 0 && Number.isFinite(amount) ? { amount } : {}), from: pair(query.from), to: pair(query.to) }).catch(() => undefined));
   }
   return <GoRedirect slug={key} name={name} href={href} partner={Boolean(partner)} />;
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { useRecordResult } from "./result-history";
+
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AlertTriangle, ArrowRight, CheckCircle2, Copy, Download, FileSpreadsheet, FileText, Info, Landmark, ListChecks, Loader2, Plus, ShieldCheck, Sparkles, TrendingDown, TrendingUp, UploadCloud, X } from "lucide-react";
@@ -80,6 +82,8 @@ type SettlementProps = {
  */
 export function InvoiceSettlement({ invoice, view, routing, busy, locked, aiEnabled, sharedDemo, onFindQuote, onView, onRecorded }: SettlementProps) {
   const reduce = Boolean(useReducedMotion());
+  const recordResult = useRecordResult();
+  const invoiceHref = `/app/freelancer?invoice=${invoice.id}`;
   const quote = view?.quote ?? null;
   const chosen = quote?.chosen ?? null;
   const combined = (view?.combined ?? null) as Settlement | null;
@@ -163,6 +167,8 @@ export function InvoiceSettlement({ invoice, view, routing, busy, locked, aiEnab
         else if (!result.candidates.length) setMessage({ tone: "info", text: `No credit for ${invoice.invoiceNumber} in ${result.credits} credits. It may not have arrived yet — or type the amount you can see.` });
         else if (result.candidates.length === 1 || result.candidates[0]!.match === "invoice" && result.candidates[1]?.match !== "invoice") pick(result.candidates[0]!, true);
         else setCandidates(result.candidates);
+        if (result.readable) recordResult({ kind: "invoice", href: invoiceHref, title: "Bank statement checked",
+          subtitle: `${result.candidates.length} potential matches · Invoice ${invoice.invoiceNumber}` });
       } catch (error) { setMessage({ tone: "error", text: error instanceof Error ? error.message : "That file couldn’t be read." }); }
       finally { setWorking(false); }
       return;
@@ -187,6 +193,7 @@ export function InvoiceSettlement({ invoice, view, routing, busy, locked, aiEnab
       const p = result.proposal as { settlementAmount: string | null; receivedDate: string | null; reference: string | null; providerName: string | null; settlementCurrency: string | null; deductions?: Deduction[] };
       if (!p.settlementAmount) { setMessage({ tone: "info", text: "No bank credit amount was printed on this file. Type what arrived instead." }); return; }
       if (p.settlementCurrency && p.settlementCurrency !== invoice.settlementCurrency) { setMessage({ tone: "error", text: `This credit is in ${p.settlementCurrency}, but the invoice settles in ${invoice.settlementCurrency}.` }); return; }
+      recordResult({ kind: "invoice", href: invoiceHref, title: "Receipt scanned", subtitle: `Credit found for invoice ${invoice.invoiceNumber}` });
       accept({ amount: p.settlementAmount, date: p.receivedDate ?? today(), reference: p.reference ?? undefined, providerName: p.providerName ?? undefined, deductions: (p.deductions ?? []).filter((d) => d.label && d.amount), origin: "document", note: file.name });
     } catch (error) { setMessage({ tone: "error", text: error instanceof Error ? error.message : "We couldn’t read this file." }); }
     finally { setWorking(false); }
@@ -228,6 +235,7 @@ export function InvoiceSettlement({ invoice, view, routing, busy, locked, aiEnab
         ...(coveredAmount ? { sourceAmount: coveredAmount } : {}), ...(found.reference ? { reference: found.reference } : {}), ...(found.providerName ? { providerName: found.providerName } : {}),
       } });
       setFound(null); setCovered(""); setTyped(""); request.current = null;
+      recordResult({ kind: "invoice", href: invoiceHref, title: "Receipt recorded", subtitle: `Invoice ${invoice.invoiceNumber} · ${invoice.settlementCurrency}` });
       onRecorded({ receipts: result.receipts, quote: result.quote, combined: result.combined, analysis: null });
       requestAnimationFrame(() => resultRef.current?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" }));
     } catch (error) { setMessage({ tone: "error", text: error instanceof Error ? error.message : "Couldn’t save this credit. Try again." }); }

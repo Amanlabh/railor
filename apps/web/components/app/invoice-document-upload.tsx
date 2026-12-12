@@ -1,9 +1,12 @@
 "use client";
 
+import { useRecordResult } from "./result-history";
+
 import Link from "next/link";
-import { useRef, useState, type DragEvent } from "react";
+import { useRef, useState, type ReactNode, type DragEvent } from "react";
 import { FileUp, ShieldCheck, Upload } from "lucide-react";
 import { InvoiceScanPlayer } from "./invoice-scan-player";
+import workflow from "./document-workflow.module.css";
 import styles from "./freelancer-workspace.module.css";
 
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -25,6 +28,7 @@ function fileExtension(file: File) {
 
 export function DocumentUpload({
   kind,
+  manual,
   aiEnabled,
   disabled,
   sharedDemo,
@@ -32,6 +36,7 @@ export function DocumentUpload({
   onBusyChange,
 }: {
   kind: "invoice" | "receipt";
+  manual?: ReactNode;
   aiEnabled: boolean;
   disabled: boolean;
   sharedDemo: boolean;
@@ -40,6 +45,7 @@ export function DocumentUpload({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const runId = useRef(0);
+  const record = useRecordResult();
   const [file, setFile] = useState<File | null>(null);
   const [scanPhase, setScanPhase] = useState<"idle" | "scanning" | "done">("idle");
   const [dragging, setDragging] = useState(false);
@@ -124,6 +130,8 @@ export function DocumentUpload({
       if (runId.current !== currentRun) return;
 
       onProposal(result.proposal);
+      record({ kind: "invoice", href: "/app/freelancer", title: kind === "invoice" ? "Invoice scanned" : "Receipt scanned",
+        subtitle: "Document fields extracted for review" });
       const warnings = Array.isArray(result.proposal.warnings) ? result.proposal.warnings : [];
       setMessage(`Uploaded & filled. Review every field before saving. ${warnings.join(" ")}`.trim());
       setScanPhase("idle");
@@ -147,6 +155,7 @@ export function DocumentUpload({
             This demo is shared. Use fictional details here, or <Link href="/login">create your own workspace</Link> to upload an invoice.
           </p>
         </div>
+        {manual}
       </div>
     );
   }
@@ -155,7 +164,7 @@ export function DocumentUpload({
     <div className={styles.upload}>
       <input
         ref={input}
-        className="sr-only"
+        hidden
         type="file"
         aria-label={`Upload ${kind} file`}
         accept="application/pdf,image/png,image/jpeg"
@@ -182,7 +191,18 @@ export function DocumentUpload({
           onDragLeave={() => setDragging(false)}
           onDrop={drop}
         >
-          <button
+          {kind === "invoice" ? <div className={styles.invoiceDrop}>
+            <button type="button" disabled={unavailable} className={styles.invoiceArt} onClick={() => input.current?.click()}>
+              <strong>{file ? file.name : aiEnabled ? "Drop your invoice here" : "Enter invoice details"}</strong>
+            </button>
+            <div>
+              {aiEnabled && <button type="button" className={workflow.choose} disabled={unavailable} onClick={() => input.current?.click()}>
+                <Upload size={16} aria-hidden />{file ? "Replace file" : "Choose file"}
+              </button>}
+              {manual}
+            </div>
+            <small>{aiEnabled ? "PDF, PNG or JPEG · Up to 4 MB" : "File scanning is unavailable."}</small>
+          </div> : <button
             type="button"
             className={styles.dropTrigger}
             disabled={unavailable}
@@ -203,7 +223,7 @@ export function DocumentUpload({
               <Upload size={13} aria-hidden />
               <span>{file ? "Replace file" : "Choose file"}</span>
             </span>
-          </button>
+          </button>}
         </div>
       )}
 

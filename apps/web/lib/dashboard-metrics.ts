@@ -23,6 +23,7 @@ export interface PriceCheckData {
 
 export interface ProviderOpenData {
   provider: string;
+  amount?: number;
   name: string;
   from?: string | null;
   to?: string | null;

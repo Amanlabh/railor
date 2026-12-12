@@ -1,15 +1,19 @@
 "use client";
 
+import { useRecordResult } from "./result-history";
+
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowRight, Check, Download, Eye, EyeOff, FileText, Landmark, Loader2, Lock, PencilLine, Plus, RotateCcw, Sparkles, Trash2, UploadCloud, X } from "lucide-react";
+import { ArrowRight, Check, Download, Eye, EyeOff, FileText, Landmark, Loader2, Lock, PencilLine, Plus, RotateCcw, ArrowRightLeft, Trash2, Upload, X } from "lucide-react";
 import { auditCsv, auditPayments, detectAuditColumns, EXAMPLE_BANK_CSV, EXAMPLE_PROVIDER_CSV, readAuditRows, STATUS_LABEL, summarizeAudit, type AuditColumns, type AuditStatus } from "../../lib/payment-audit";
 import { parseAmount, parseCsv, readTable, type Table } from "../../lib/spreadsheet";
 import { PdfPasswordError, readPdfTable } from "../../lib/pdf-table";
 import { AUDIT_PROVIDERS, compareSavings, detectBank, detectProvider, roundQuoteAmount, tableText, type AuditParty, type QuoteRow, type SavingsView } from "../../lib/audit-parties";
 import { ProviderLogo } from "./provider-logo";
 import { toast } from "../toast";
+import { DocumentSteps } from "./document-workflow";
+import workflow from "./document-workflow.module.css";
 import tools from "./company-tools.module.css";
 import styles from "./payment-audit.module.css";
 
@@ -71,6 +75,7 @@ function download(name: string, text: string) {
  * check what was read in the editor, then see what matched. Nothing is uploaded.
  */
 export function PaymentAudit() {
+  const record = useRecordResult();
   const reduce = useReducedMotion();
   const [slots, setSlots] = useState<Record<Kind, Slot | null>>({ provider: null, bank: null });
   const [reading, setReading] = useState<Record<Kind, Reading>>({ provider: null, bank: null });
@@ -82,7 +87,8 @@ export function PaymentAudit() {
   const results = useRef<HTMLDivElement>(null);
 
   const both = slots.provider && slots.bank;
-  const step = audited ? 3 : editing ? 2 : 1;
+  const step = editing || checking ? 1 : audited ? 2 : 0;
+  const busy = checking || Boolean(reading.provider || reading.bank);
 
   async function load(kind: Kind, file: File, password?: string) {
     const format = formatOf(file.name);
@@ -103,6 +109,8 @@ export function PaymentAudit() {
       }
       text = `${text}\n${tableText(table)}`;
       const party = kind === "provider" ? detectProvider(file.name, text) : detectBank(file.name, text);
+      record({ kind: "audit", href: "/app/audit", title: kind === "bank" ? "Bank statement imported" : "Provider report imported",
+        subtitle: `${format.toUpperCase()} · ${table.length - 1} row${table.length === 2 ? "" : "s"} for payment audit` });
       setSlots((current) => ({ ...current, [kind]: { name: file.name, format, pages, table, columns: detectAuditColumns(table[0]!, kind), example: false, party } }));
       setLocked(null);
       setAudited(null);
@@ -156,40 +164,39 @@ export function PaymentAudit() {
     return { lines, summary: summarizeAudit(lines), skipped: reported.skipped + credited.skipped };
   }, [audited]);
 
-  return (
-    <div className={styles.flow}>
-      <ol className={styles.steps} aria-label="Steps">
-        {["Add files", "Review", "Results"].map((label, index) => (
-          <li key={label} data-state={step > index + 1 ? "done" : step === index + 1 ? "now" : undefined}>
-            <b>{step > index + 1 ? <Check size={12} strokeWidth={3} aria-hidden /> : index + 1}</b>{label}
-          </li>
-        ))}
-      </ol>
+  useEffect(() => {
+    if (result && audited && result.lines.length) record({ kind: "audit", href: "/app/audit",
+      title: audited.bank.example && audited.provider.example ? "Example payment audit" : "Payment audit",
+      subtitle: `${result.summary.counts.matched} of ${result.lines.length} matched · ${result.skipped} rows skipped` });
+  }, [result, audited, record]);
 
+  return (
+    <div className={styles.audit}>
+      <header className={workflow.header}>
+        <div><h1>Payment audit</h1><p>Match provider payouts to deposits in your bank account.</p></div>
+        {slots.provider || slots.bank
+          ? <button type="button" className={workflow.action} disabled={busy} onClick={startOver}><RotateCcw size={16} aria-hidden />Start over</button>
+          : <button type="button" className={workflow.action} disabled={busy} onClick={useExample}><FileText size={17} aria-hidden />Try example files</button>}
+      </header>
+      <DocumentSteps labels={["Add files", "Review", "Results"]} current={step} />
+      <div className={styles.flow}>
       <div className={styles.panels}>
-        <UploadPanel kind="provider" title="Provider payments" hint="Upload your Wise or Skydo payout report" slot={slots.provider} reading={reading.provider}
+        <UploadPanel kind="provider" title="Payout report" hint="From Wise or Skydo" disabled={checking} slot={slots.provider} reading={reading.provider}
           onFile={(file) => void load("provider", file)} onRemove={() => { setSlots((current) => ({ ...current, provider: null })); setAudited(null); }} />
-        <UploadPanel kind="bank" title="Bank statement" hint="Add the statement your bank sent you" slot={slots.bank} reading={reading.bank}
+        <span className={styles.join} aria-hidden><ArrowRightLeft size={22} /></span>
+        <UploadPanel kind="bank" title="Bank statement" hint="For the same date range" disabled={checking} slot={slots.bank} reading={reading.bank}
           onFile={(file) => void load("bank", file)} onRemove={() => { setSlots((current) => ({ ...current, bank: null })); setAudited(null); }} />
       </div>
 
       <div className={styles.cta}>
-        <p className={styles.privacy}><Lock size={13} aria-hidden />Files are read in this browser. Nothing is uploaded or saved.</p>
-        <span className={styles.grow} />
-        {slots.provider || slots.bank
-          ? <button type="button" className={styles.link} onClick={startOver}><RotateCcw size={13} aria-hidden />Start over</button>
-          : <button type="button" className={styles.link} onClick={useExample}><Sparkles size={13} aria-hidden />Try example files</button>}
-        <AnimatePresence initial={false}>
-          {both ? (
-            <motion.button key="check" type="button" className={`${styles.primary} press`} onClick={() => setEditing(true)} disabled={checking}
-              initial={reduce ? false : { opacity: 0, y: 8, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.25, ease: EASE }}>
-              {audited ? "Review and check again" : "Check payments"}<ArrowRight size={17} aria-hidden />
-            </motion.button>
-          ) : null}
-        </AnimatePresence>
+        <p className={workflow.privacy}><Lock size={15} aria-hidden />Files stay in your browser. History keeps only a summary.</p>
+        <button type="button" className={workflow.action} data-primary disabled={!both || busy} onClick={() => setEditing(true)}>
+          {audited ? "Review again" : "Review files"}<ArrowRight size={17} aria-hidden />
+        </button>
+      </div>
       </div>
 
-      <div ref={results} className={styles.flow}>
+      <div ref={results} className={styles.flow} hidden={!checking && !result}>
         {checking ? (
           <div className={styles.matching} role="status" aria-live="polite">
             <div className={styles.merge} aria-hidden>
@@ -211,8 +218,8 @@ export function PaymentAudit() {
   );
 }
 
-function UploadPanel({ kind, title, hint, slot, reading, onFile, onRemove }: {
-  kind: Kind; title: string; hint: string; slot: Slot | null; reading: Reading;
+function UploadPanel({ kind, title, hint, slot, reading, disabled, onFile, onRemove }: {
+  kind: Kind; title: string; hint: string; disabled: boolean; slot: Slot | null; reading: Reading;
   onFile: (file: File) => void; onRemove: () => void;
 }) {
   const reduce = useReducedMotion();
@@ -221,11 +228,11 @@ function UploadPanel({ kind, title, hint, slot, reading, onFile, onRemove }: {
   const state = reading ? "reading" : slot ? "ready" : "empty";
   const rows = slot ? slot.table.length - 1 : 0;
   const ready = slot ? slot.table.slice(1).filter((row) => usable(row, slot.columns)).length : 0;
-  const pick = (file: File | undefined | null) => { if (file) onFile(file); if (input.current) input.current.value = ""; };
+  const pick = (file: File | undefined | null) => { if (file && !disabled && !reading) onFile(file); if (input.current) input.current.value = ""; };
 
   return (
     <section className={styles.panel} data-kind={kind} data-state={state} data-drag={drag || undefined} aria-label={title}
-      onDragOver={(event) => { event.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
+      onDragOver={(event) => { event.preventDefault(); if (!reading && !disabled) setDrag(true); }} onDragLeave={() => setDrag(false)}
       onDrop={(event) => { event.preventDefault(); setDrag(false); pick(event.dataTransfer.files[0]); }}>
       <div className={styles.panelHead}>
         <span className={styles.panelIcon}>{kind === "provider" ? <FileText size={21} aria-hidden /> : <Landmark size={21} aria-hidden />}</span>
@@ -237,7 +244,7 @@ function UploadPanel({ kind, title, hint, slot, reading, onFile, onRemove }: {
           </span>
         ) : null}
       </div>
-      <input ref={input} type="file" className="sr-only" accept=".pdf,.csv,.xlsx,application/pdf,text/csv" aria-label={`Choose your ${title.toLowerCase()} file`} onChange={(event) => pick(event.target.files?.[0])} />
+      <input ref={input} type="file" hidden disabled={disabled || !!reading} accept=".pdf,.csv,.xlsx,application/pdf,text/csv" aria-label={`Choose your ${title.toLowerCase()} file`} onChange={(event) => pick(event.target.files?.[0])} />
 
       <AnimatePresence mode="wait" initial={false}>
         {state === "reading" && reading ? (
@@ -263,16 +270,17 @@ function UploadPanel({ kind, title, hint, slot, reading, onFile, onRemove }: {
               {ready ? <><b>{ready}</b> {ready === 1 ? "payment" : "payments"} ready to check{ready < rows ? `; ${rows - ready} ${rows - ready === 1 ? "needs" : "need"} a look in the review` : ""}.</> : "Pick the reference and amount columns in the review."}
             </p>
             <div className={styles.fileActions}>
-              <button type="button" onClick={() => input.current?.click()}>Replace</button>
-              <button type="button" onClick={onRemove}>Remove</button>
+              <button type="button" disabled={disabled} onClick={() => input.current?.click()}>Replace</button>
+              <button type="button" disabled={disabled} onClick={onRemove}>Remove</button>
             </div>
           </motion.div>
         ) : (
           <motion.button key="empty" type="button" className={styles.drop} onClick={() => input.current?.click()}
             initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
-            <span className={styles.dropIcon}><UploadCloud size={22} aria-hidden /></span>
-            <strong>Drop a file or <u>browse</u></strong>
-            <span className={styles.formats} aria-label="PDF, CSV or Excel"><span>PDF</span><span>CSV</span><span>XLSX</span></span>
+            <span className={styles.art} aria-hidden />
+            <strong>Drop your {title.toLowerCase()} here</strong>
+            <span className={workflow.choose}><Upload size={16} aria-hidden />Choose {kind === "provider" ? "report" : "statement"}</span>
+            <span className={styles.formats}>PDF, CSV or XLSX</span>
           </motion.button>
         )}
       </AnimatePresence>
@@ -540,16 +548,16 @@ function Results({ result, audited, filter, setFilter, reduce, onEdit }: {
         ))}
       </div>
       <div className={tools.tableWrap}>
-        <table className={tools.table}>
+        <table className={tools.table + " " + styles.matches}>
           <thead><tr><th>Status</th><th>Reference</th><th className={tools.num}>Reported</th><th className={tools.num}>Credited</th><th className={tools.num}>Difference</th><th>Note</th></tr></thead>
           <tbody>
             {shown.map((line, index) => (
               <tr key={`${line.status}:${line.reference}:${line.provider?.line ?? ""}:${line.bank?.line ?? ""}:${index}`}>
                 <td><span className={tools.status} data-tone={TONE[line.status]}>{STATUS_LABEL[line.status]}</span></td>
                 <td className={tools.ref}>{line.reference}</td>
-                <td className={tools.num}>{line.provider ? line.provider.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}</td>
-                <td className={tools.num}>{line.bank ? line.bank.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}</td>
-                <td className={tools.num} data-short={line.differenceMinor !== null && line.differenceMinor > 0 || undefined}>{line.differenceMinor === null ? "—" : line.differenceMinor === 0 ? "0" : <>{line.differenceMinor > 0 ? "−" : "+"}{money(line.differenceMinor, line.currency)}<small>{line.bps} bps</small></>}</td>
+                <td data-label="Reported" className={tools.num}>{line.provider ? line.provider.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}</td>
+                <td data-label="Credited" className={tools.num}>{line.bank ? line.bank.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}</td>
+                <td data-label="Difference" className={tools.num} data-short={line.differenceMinor !== null && line.differenceMinor > 0 || undefined}>{line.differenceMinor === null ? "—" : line.differenceMinor === 0 ? "0" : <>{line.differenceMinor > 0 ? "−" : "+"}{money(line.differenceMinor, line.currency)}<small>{line.bps} bps</small></>}</td>
                 <td className={tools.note}>{line.note}</td>
               </tr>
             ))}

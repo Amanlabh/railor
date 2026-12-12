@@ -62,7 +62,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { id: "action:gateways", label: "Compare payment gateway fees", group: "Action", href: "/app/prices?mode=gateways", keywords: "gateway upi card processing merchant fees settlement razorpay cashfree dodo paystack flutterwave accept payments" },
     { id: "action:gateway-compare", label: "Compare two payment gateways", group: "Action", href: "/app/compare?type=gateways", keywords: "versus vs cashfree razorpay paystack paystrax stripe share card" },
     { id: "action:invoice", label: "Upload an invoice · Freelancer", group: "Action", href: "/app/freelancer", keywords: "freelancer invoice get paid receive reconciliation receipt client" },
-    { id: "action:history", label: "View payment history", group: "Action", href: "/app/payments", keywords: "history payments transactions activity status sandbox live" },
+    { id: "action:history", label: "View history", group: "Action", href: "/app/payments", keywords: "history payments transactions activity status sandbox live" },
     { id: "action:connect", label: "Connect a provider account", group: "Action", href: "/app/settings/connections", keywords: "credentials api key sandbox production circle bridge" },
     { id: "action:routing", label: "Routing settings", group: "Action", href: "/app/routing", keywords: "fallback preset preferred providers" },
     { id: "action:audit", label: "Audit payments against the bank statement", group: "Action", href: "/app/audit", keywords: "audit reconcile bank statement csv excel short paid missing duplicate" },
@@ -80,6 +80,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <AppShell
+      historyScope={session.organization.id + ":" + session.user.id}
       orgName={session.organization.name}
       userEmail={session.user.email}
       userName={session.user.name}

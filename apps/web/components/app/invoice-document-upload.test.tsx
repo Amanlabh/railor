@@ -25,7 +25,7 @@ describe("DocumentUpload", () => {
     );
     const shown = text(markup);
 
-    expect(shown).toContain("Drop your invoice here, or click to upload");
+    expect(shown).toContain("Drop your invoice here");
     expect(shown).toContain("Choose file");
     expect(shown).not.toContain("Google Gemini");
     expect(shown).not.toContain("AI fills the details");
@@ -78,7 +78,7 @@ describe("InvoiceScanPlayer", () => {
 });
 
 describe("FreelancerWorkspace layout", () => {
-  it("renders the editorial workbench with How route check works panel and zero AI checkbox copy", () => {
+  it("shows the upload, comparison factors, disclosure and searchable invoice list", () => {
     const markup = renderToStaticMarkup(
       <FreelancerWorkspace
         initialInvoices={[]}
@@ -94,8 +94,10 @@ describe("FreelancerWorkspace layout", () => {
     const shown = text(markup);
 
     expect(shown).toContain("Check your invoice route");
-    expect(shown).toContain("Upload invoice");
-    expect(shown).toContain("How route check works");
+    expect(shown).toContain("Drop your invoice here");
+    expect(shown).toContain("Gemini for extraction");
+    expect(markup).toContain("Find invoice");
+    expect(shown).toContain("What we compare");
     expect(shown).toContain("Enter manually");
     expect(shown).toContain("New invoice");
     expect(shown).not.toContain("Google Gemini");

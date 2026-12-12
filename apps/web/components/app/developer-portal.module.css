@@ -106,3 +106,31 @@
 @media (max-width: 719px) {
   .heading h1 + p { display: none; }
 }
+
+.keyActions,.footerLinks,.guide h2,.snippet > div,.snippet button,.connections > div { display:flex; align-items:center; gap:10px; }
+.keyActions { gap:18px; }
+.guide,.connections { background:var(--color-surface); padding:22px; border:1px solid var(--color-line); border-radius:18px; min-width:0; }
+.guide { display:grid; grid-template-columns:minmax(215px,1fr) minmax(0,1.85fr); gap:24px; }
+.guide h2 { font:680 19px/1.25 var(--font-display); letter-spacing:-.03em; }
+.guide h2 svg,.guide a { color:var(--color-orange-deep); }
+.guide ol { counter-reset:item; margin-block:24px; display:grid; gap:20px; }
+.guide li { position:relative; padding-left:36px; font-size:14px; color:var(--color-muted); }
+.guide li strong { display:block; font-size:15px; margin-bottom:4px; color:var(--color-ink); }
+.guide li::before { counter-increment:item; content:counter(item); position:absolute; left:0; width:26px; height:26px; border-radius:50%; background:#fff1e9; color:var(--color-orange-deep); display:grid; place-items:center; font-weight:650; }
+.snippet { border-radius:13px; background:#1d1c1b; color:#fff; min-width:0; }
+.snippet > div { gap:2px; padding:8px; border-bottom:1px solid #ffffff1f; }
+.snippet button { border-radius:8px; padding:7px 10px; font-weight:550; font-size:13px; color:#d5d3d0; cursor:pointer; }
+.snippet button:last-child { margin-left:auto; gap:6px; }
+.snippet button[aria-pressed=true],.snippet button:hover { background:#ffffff1c; color:white; }
+.snippet button:focus-visible { outline-color:white !important; }
+.snippet pre { padding:16px; color:#ecf7ee; font:13px/1.6 var(--font-mono); white-space:pre-wrap; overflow-wrap:anywhere; }
+.connections summary { font-weight:630; cursor:pointer; }
+.connections > div { justify-content:space-between; flex-wrap:wrap; padding:12px 0; border-bottom:1px solid var(--color-line); font-size:14px; overflow-wrap:anywhere; }
+@media(max-width:820px) {
+ .guide { grid-template-columns:minmax(0,1fr); padding:16px; gap:16px; }
+ .guide ol { margin-block:14px; gap:12px; }
+ .snippet button { min-height:40px; padding:5px; font-size:12px; }
+ .snippet button span { display:none; }
+ .snippet pre { padding:12px; font-size:12px; }
+ .footerLinks { font-size:12px; }
+}

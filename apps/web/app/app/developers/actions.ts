@@ -2,11 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { and, eq, isNull } from "drizzle-orm";
-import { randomBytes } from "node:crypto";
-import { z } from "zod";
+import { newLiveSecret } from "../../../lib/live-key";
 import { apiKeys, getDb } from "@railor/database";
 import { requireSession, hashApiKey } from "../../../lib/auth";
-import { createAgentLiveKey, createApiKey } from "../../../lib/org";
+import { createAgentLiveKey } from "../../../lib/org";
 
 export async function prepareAgentKey() {
   const session = await requireSession();
@@ -14,26 +13,9 @@ export async function prepareAgentKey() {
     return { ok: false as const };
   }
   const key = await createAgentLiveKey(session.organization.id, session.user.id);
-  if (key.created) revalidatePath("/app/developers");
-  return { ok: true as const, ...key };
-}
-
-/**
- * Creates a workspace API key (defaults to live). Live keys are returned
- * once and only their hash is stored.
- */
-export async function createKey(label: string, mode: "test" | "live" = "live") {
-  const session = await requireSession();
-  if (!session.organization) return { ok: false as const };
-  if (session.role !== "owner" && session.role !== "admin") {
-    return { ok: false as const, error: "insufficient_role" as const };
-  }
-
-  const validLabel = z.string().trim().min(1).max(100).parse(label);
-  const validMode = z.enum(["test", "live"]).parse(mode);
-  const { secret, key } = await createApiKey(session.organization.id, session.user.id, validLabel, validMode);
+  if (!key.created) return { ok: false as const, error: "already_exists" as const };
   revalidatePath("/app/developers");
-  return { ok: true as const, secret, mode: validMode, id: key!.id };
+  return { ok: true as const, ...key };
 }
 
 export async function revokeKey(id: string) {
@@ -55,9 +37,13 @@ export async function regenerateKey(id: string) {
   const db = await getDb(); const organizationId = session.organization.id;
   const result = await db.transaction(async tx => {
     const [old] = await tx.select().from(apiKeys).where(and(eq(apiKeys.id, id), eq(apiKeys.organizationId, organizationId), isNull(apiKeys.revokedAt))).for("update").limit(1);
-    if (!old) return { ok: false as const, error: "key_unavailable" };
-    const secret = `rail_${old.mode}_${randomBytes(24).toString("base64url")}`;
-    const [key] = await tx.insert(apiKeys).values({ organizationId, createdBy: session.user.id, label: old.label, mode: old.mode, prefix: secret.slice(0, 12), keyHash: hashApiKey(secret), revealableSecret: old.mode === "test" ? secret : null, monthlyRequestCap: old.monthlyRequestCap }).returning();
+    if (!old || old.mode !== "live") return { ok: false as const, error: "key_unavailable" };
+    const secret = newLiveSecret();
+    const [key] = await tx.insert(apiKeys).values({
+      organizationId, createdBy: session.user.id, label: "Railor", mode: "live",
+      prefix: secret.slice(0, 12), keyHash: hashApiKey(secret), revealableSecret: null,
+      monthlyRequestCap: old.monthlyRequestCap,
+    }).returning();
     await tx.update(apiKeys).set({ revokedAt: new Date() }).where(eq(apiKeys.id, old.id));
     return { ok: true as const, secret, id: key!.id, mode: old.mode };
   });

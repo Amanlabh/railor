@@ -1,35 +1,82 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { PriceCheckResult } from "@railor/core";
 import {
   MAX_RECENT_HISTORY,
-  describeVisitedRoute,
+  providerResult, answerHistory, comparisonResult,
+  saveResult, readBrowserResults, clearResults, clearedThrough,
   mergeRecentHistory,
   type RecentHistoryItem,
 } from "./recent-views";
 
-describe("recent views history", () => {
-  it("describes price checks, provider profiles, corridors, and skips /app/payments itself", () => {
-    expect(describeVisitedRoute("/app/payments")).toBeNull();
-    expect(describeVisitedRoute("/app/payments/pay_123")).toBeNull();
-
-    const price = describeVisitedRoute("/app/prices", "?from=USD&to=INR&amount=1000", "2026-12-06T12:00:00Z");
-    expect(price).toMatchObject({
-      kind: "price_check",
-      title: "Price check · USD → INR",
-      href: "/app/prices?from=USD&to=INR&amount=1000",
+describe("result history", () => {
+  it("saves the payout and pricing basis only when a visible result exists", () => {
+    const query = new URLSearchParams("from=USD&to=INR&amount=100");
+    const result = {
+      input: { amount: 100, sourceCurrency: "USD", destinationCurrency: "INR" },
+      rows: [{ providerSlug: "wise", providerName: "Wise", recipientAmount: 8500, basis: "published" }],
+    } as PriceCheckResult;
+    expect(comparisonResult(result, query)).toMatchObject({
+      href: "/app/prices?" + query, providerSlug: "wise",
+      subtitle: expect.stringContaining("8,500 INR"), title: expect.stringContaining("100 USD"),
     });
+    expect(comparisonResult({ ...result, rows: [] }, query)).toBeNull();
+    expect(comparisonResult({ ...result, rows: [{ ...result.rows[0]!, expiresAt: new Date(0).toISOString() }] }, query)).toBeNull();
+  });
 
-    const provider = describeVisitedRoute("/app/providers/dashx", "", "2026-12-06T12:01:00Z");
-    expect(provider).toMatchObject({
-      kind: "provider",
-      title: "Dashx",
-      providerSlug: "dashx",
+  it("keeps results and clear times separate for each user and workspace", () => {
+    const data = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => data.set(key, value),
+      removeItem: (key: string) => data.delete(key),
     });
+    try {
+      const summary = providerResult("wise", "Wise", "USD", "INR", 500)!;
+      saveResult("one:alex", summary);
+      expect(readBrowserResults("one:alex")).toHaveLength(1);
+      expect(readBrowserResults("two:alex")).toEqual([]);
+      expect(readBrowserResults("one:lee")).toEqual([]);
+      saveResult("two:alex", summary);
+      clearResults("one:alex", 100);
+      expect(readBrowserResults("one:alex")).toEqual([]);
+      expect(clearedThrough("one:alex")).toBe(100);
+      expect(clearedThrough("two:alex")).toBe(0);
+      expect(readBrowserResults("two:alex")).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
-    const corridor = describeVisitedRoute("/app/corridors", "?q=Singapore+to+UAE", "2026-12-06T12:02:00Z");
-    expect(corridor).toMatchObject({
-      kind: "corridor",
-      title: "Why this route · Singapore to UAE",
-    });
+  it("keeps the exact Wise transfer and avoids inventing missing amounts", () => {
+    expect(providerResult("wise", "Wise", "USD", "INR", 1520)?.href)
+      .toBe("/go/wise?from=USD&to=INR&amount=1520");
+    expect(providerResult("wise", "Wise", "USD", "INR", NaN)).toBeNull();
+    expect(providerResult("unknown-provider-xyz", "Unknown", "USD", "INR", 100)).toBeNull();
+  });
+
+  it("only surfaces completed AI answers with a link to the original turn", () => {
+    const turn = { question: "How much arrives?", id: "q1", answer: { headline: "Result" }, startedAt: 1000 };
+    const items = answerHistory([{ turns: [
+      { ...turn, status: "running" }, { ...turn, status: "error" }, { ...turn, status: "done", answer: undefined },
+      { ...turn, status: "done" },
+    ] }], "ask");
+    expect(items).toMatchObject([{ title: turn.question, subtitle: "Result", href: "/app/ask?turn=q1" }]);
+    expect(answerHistory([], "ask")).toEqual([]);
+  });
+
+  it("updates the same comparison when a provider is picked and keeps different amounts", () => {
+    const item = { kind: "price_check", title: "USD to INR", subtitle: "Quote", source: "browser" } as const;
+    const rows = ["amount=100", "amount=100&provider=wise", "amount=300"].map((params, i) => ({
+      ...item, id: String(i), href: "/app/prices?from=USD&to=INR&" + params,
+      viewedAt: new Date(1000 + i).toISOString(),
+    }));
+    expect(mergeRecentHistory(rows, []).map(r => r.id)).toEqual(["2", "1"]);
+  });
+
+  it("keeps distinct payroll submissions with the same destination", () => {
+    const entry = { kind: "payroll", title: "Payroll pricing", subtitle: "1 payout", href: "/app/payroll",
+      source: "browser", viewedAt: new Date().toISOString() } as const;
+    expect(mergeRecentHistory([{ ...entry, id: "1" }, { ...entry, id: "2" }], [])).toHaveLength(2);
   });
 
   it("merges browser + workspace items, deduplicates by href, sorts newest first, and strictly caps to last 10", () => {

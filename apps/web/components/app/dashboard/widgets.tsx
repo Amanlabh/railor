@@ -175,7 +175,7 @@ export function Timeline({ items, index = 0 }: { items: TimelineItem[]; index?: 
   return (
     <section className={`${styles.card} ${styles.stretch}`} style={order(index)} aria-labelledby="timeline-title">
       <header className={styles.cardHead}>
-        <h2 id="timeline-title">Activity</h2>
+        <h2 id="timeline-title">History</h2>
         <Link href="/app/audit">Full log<ChevronRight size={15} aria-hidden /></Link>
       </header>
       {items.length ? (

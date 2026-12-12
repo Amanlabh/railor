@@ -9,7 +9,7 @@ import { waysToSend } from "../../lib/ways-to-send";
 import { useId, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowLeftRight, ArrowRight, ArrowUpRight, Award, Banknote, Clock3, CreditCard, FileBadge, FileSearch, Gift, Globe2, Info, Landmark, Coins, LockKeyhole, Megaphone, Search, ShieldCheck, Tag, Wallet, X, Zap } from "lucide-react";
+import { ArrowDownWideNarrow, ChevronDown, SlidersHorizontal, Check, ChevronRight, ArrowLeftRight, ArrowRight, ArrowUpRight, Award, Banknote, Clock3, CreditCard, FileBadge, FileSearch, Gift, Globe2, Info, Landmark, Coins, LockKeyhole, Megaphone, Search, ShieldCheck, Tag, Wallet, X, Zap } from "lucide-react";
 import { Flag } from "@railor/ui";
 import type { CustomerContext, MarketCoverageProvider, PaymentMethod, PricePromotions, PriceRow, PriceUnavailable } from "@railor/core";
 // The compliance rules come from their own entry: the package root also exports the database client, which must not reach the browser.
@@ -40,6 +40,7 @@ import styles from "./price-check.module.css";
 import { goHref } from "../../lib/provider-go";
 
 function money(value: number | null) { return value === null || !Number.isFinite(value) ? "—" : value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+const SORTS = [["cheapest", "Cheapest"], ["fastest", "Fastest"], ["lowest_fee", "Lowest fee"], ["recommended", "Standard"]] as const;
 const DETAIL_TABS = ["Overview", "KYC", "Fees & limits", "Delivery"] as const;
 const PRICE_LOADING_STEPS = [
   "Reading live mid-market rates",
@@ -66,7 +67,7 @@ type Props = {
   /** The mid-market benchmark every cost is measured against. */
   reference?: { rate: number; source: string; observedAt: string } | null;
   flashes: Record<string, "up" | "down">; market?: ReactNode; history: ReactNode; coverage?: ReactNode;
-  webEvidence: ReactNode; connection: ReactNode; action: { label: string; href?: string; external?: boolean; disabled?: boolean };
+  webEvidence: ReactNode; connection: ReactNode; action: { onOpen?: () => void; label: string; href?: string; external?: boolean; disabled?: boolean };
   /** Comparison-feed estimates kept out of the main list; "Ways to send" still counts them, labelled. */
   estimates?: PriceRow[];
   /** Whether "get paid from abroad" accounts apply: the person is receiving, or isn't a personal sender. */
@@ -133,6 +134,13 @@ export function PriceProviderBrowser(props: Props) {
   const offerFor = (slug: string) => offers.find((offer) => offer.providerSlug === slug);
   const [tab, setTab] = useState("Providers");
   const [query, setQuery] = useState("");
+  const [basis, setBasis] = useState("all");
+  useEffect(() => {
+    const phone = window.matchMedia("(max-width: 719px)");
+    const reset = () => { if (!phone.matches) setBasis("all"); };
+    phone.addEventListener("change", reset);
+    return () => phone.removeEventListener("change", reset);
+  }, []);
   const [sort, setSort] = useState<PriceSortMode>("cheapest");
   const [promotions, setPromotions] = useState<{ pair: string; rows: { slug: string; endsAt: string }[] }>();
   const pair = `${from}:${to}`;
@@ -166,10 +174,11 @@ export function PriceProviderBrowser(props: Props) {
     ? promotions.rows.filter(item => Date.parse(item.endsAt) > Date.now()).map(item => item.slug)
     : []), [pair, promotions]);
   const listRef = useRef<HTMLOListElement>(null);
-  useEffect(() => { if (listRef.current) listRef.current.scrollTop = 0; }, [query, sort, from, to]);
+  useEffect(() => { if (listRef.current) listRef.current.scrollTop = 0; }, [query, sort, basis, from, to]);
   const deliveryLabelFor = (slug: string, quote?: PriceRow) => quote?.delivery ?? providerFacts(slug, { from, to })?.delivery?.label ?? null;
   const filtered = useMemo(() => {
-    const pricedRows = rows.filter((row) => row.recipientAmount != null);
+    const pricedRows = rows.filter(row => row.recipientAmount != null &&
+      (basis === "all" || (basis === "live" ? ["exact", "live_public"].includes(row.basis) : row.basis === basis)));
     const ordered = sort === "recommended" ? recommendedPriceRows(pricedRows, best) : pricedRows;
     const entries = ordered.map((quote) => ({ providerSlug: quote.providerSlug, providerName: quote.providerName, quote, candidate: undefined as MarketCoverageProvider | undefined }));
     const term = query.trim().toLowerCase();
@@ -181,7 +190,7 @@ export function PriceProviderBrowser(props: Props) {
       deliveryFor: (entry) => deliveryLabelFor(entry.providerSlug, entry.quote),
       activePromotions,
     });
-  }, [rows, best, query, sort, activePromotions, amount, props.reference?.rate, from, to]);
+  }, [rows, best, query, sort, basis, activePromotions, amount, props.reference?.rate, from, to]);
   const liveOrCompleteRows = useMemo(() => {
     const live = rows.filter((row) => row.recipientAmount != null && !(row.basis === "published" && row.partial));
     // A provider that needs cash paid by hand never wears the cheapest or fastest badge while an easier one is priced.
@@ -212,6 +221,9 @@ export function PriceProviderBrowser(props: Props) {
     }
     return winner?.key ?? null;
   }, [liveOrCompleteRows, from, to]);
+  const topQuote = liveOrCompleteRows.find(row => priceRowKey(row) === topPayoutKey);
+  const topAmount = topQuote && !topQuote.partial && !hasMissingFee(topQuote) && !isFxOnlyReference(topQuote)
+    ? topQuote.recipientAmount : null;
   const fastestKey = useMemo(() => {
     let winner: { key: string; mins: number; amount: number } | null = null;
     for (const row of liveOrCompleteRows) {
@@ -248,20 +260,33 @@ export function PriceProviderBrowser(props: Props) {
       <div className={styles.browserTabs} role="tablist" aria-label="Pricing view" onKeyDown={tabKeys}>{["Providers", "Ways to send", "How to receive", "Historical data"].map((label, index) => <button type="button" role="tab" tabIndex={tab === label ? 0 : -1} id={`price-tab-${index}`} aria-controls={`price-panel-${index}`} aria-selected={tab === label} key={label} onClick={() => setTab(label)}>{index === 0 ? "Prices" : label === "Historical data" ? "History" : label}{index === 0 && <span>{rows.filter(row => row.recipientAmount != null).length}</span>}</button>)}</div>
       <div id="price-panel-0" role="tabpanel" aria-labelledby="price-tab-0" hidden={tab !== "Providers"}>
         <div className={styles.tableTools}>
-          <label className={styles.providerSearch}><Search size={14} /><input aria-label="Search providers" placeholder="Search providers" value={query} onChange={(event) => setQuery(event.target.value)} />{query && <button type="button" aria-label="Clear provider search" onClick={() => setQuery("")}><X size={13} /></button>}</label>
+          <label className={styles.providerSearch}><Search size={14} />{!query && <span className={styles.narrowSearch} aria-hidden>Search</span>}<input aria-label="Search providers" placeholder="Search providers" value={query} onChange={(event) => setQuery(event.target.value)} />{query && <button type="button" aria-label="Clear provider search" onClick={() => setQuery("")}><X size={13} /></button>}</label>
+          <label className={styles.phoneSort}>
+            <ArrowDownWideNarrow size={15} aria-hidden />{SORTS.find(([id]) => id === sort)?.[1]}<ChevronDown size={13} aria-hidden />
+            <select value={sort} aria-label="Sort providers" onChange={e => setSort(e.target.value as PriceSortMode)}>
+              {SORTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+          <label className={styles.phoneFilter} data-filtered={basis !== "all"}>
+            <SlidersHorizontal size={17} aria-hidden />
+            <select aria-label="Filter price source" value={basis} onChange={e => setBasis(e.target.value)}>
+              <option value="all">All prices</option>
+              <option value="live">Live prices</option>
+              <option value="published">Published schedules</option>
+            </select>
+          </label>
           <div className={styles.sortPills} role="group" aria-label="Sort providers">
-            {([
-              ["cheapest", "Cheapest"],
-              ["fastest", "Fastest"],
-              ["lowest_fee", "Lowest fee"],
-              ["recommended", "Standard"],
-            ] as const).map(([value, label]) => (
+            {SORTS.map(([value, label]) => (
               <button key={value} type="button" aria-pressed={sort === value} onClick={() => setSort(value)} className={styles.sortPill}>
                 {label}
               </button>
             ))}
           </div>
         </div>
+        {basis !== "all" && <button type="button" className={styles.resetBasis} onClick={() => setBasis("all")}>
+          {basis === "live" ? "Live only" : "Published schedules only"} <X size={14} />
+        </button>}
+        <div className={styles.phoneHead}><span>Provider</span><span>{props.receiving ? "You receive" : "Recipient gets"}</span></div>
         <ol id="price-provider-list" ref={listRef} className={styles.providerRows} tabIndex={filtered.length > 5 ? 0 : undefined} aria-label="Provider prices" aria-busy={props.loading}>
           {filtered.map(({ providerSlug, providerName, quote, candidate }) => {
             const promoted = quote?.recipientAmount != null && activePromotions.has(providerIdentity(providerSlug));
@@ -285,6 +310,9 @@ export function PriceProviderBrowser(props: Props) {
             const showMetrics = Boolean(quote || candidate?.feeHighlight);
             const deliveryText = deliveryLabelFor(providerSlug, quote);
             const isCheapest = Boolean(quote && key === topPayoutKey);
+            const gap = topAmount != null && quote?.recipientAmount != null && !quote.partial &&
+              !hasMissingFee(quote) && !isFxOnlyReference(quote) && !isCashFirstProvider(providerSlug)
+                ? topAmount - quote.recipientAmount : null;
             const isFastest = Boolean(quote && key === fastestKey);
             const primaryBadge = sort === "fastest" && isFastest
               ? { kind: "fastest" as const, label: "Fastest" }
@@ -299,8 +327,10 @@ export function PriceProviderBrowser(props: Props) {
                       : null;
             return <li key={key}>
               <button type="button" className={styles.providerRow} data-promoted={promoted || undefined} aria-pressed={current}
-                aria-label={`Select ${providerName}${promoted ? ", promoted" : ""}`} onClick={() => choose(providerSlug, quote ? key : undefined)}>
+                aria-label={`Select ${providerName}${promoted ? ", promoted" : ""}${quote?.recipientAmount != null ? ", " + feeMoney(quote.recipientAmount, to) : ""}`} onClick={() => choose(providerSlug, quote ? key : undefined)}>
                 {current && <motion.span layoutId="price-provider-selection" className={styles.selection} transition={{ duration: reduce ? 0 : .18 }} />}
+                {current && <span className={styles.phoneCheck}><Check size={11} strokeWidth={3} /></span>}
+                <span className={styles.phoneArrow}><ChevronRight size={15} /></span>
                 <span className={styles.cardTop}>
                   <span className={styles.cardIdentity}>
                     <ProviderLogo slug={providerSlug} name={providerName} src={quote?.logoUrl} size={54} className={styles.cardLogo} />
@@ -391,6 +421,7 @@ export function PriceProviderBrowser(props: Props) {
                   ) : <span className={styles.cardTerms} />}
                   <span className={styles.cardPayout}>
                     {quote?.recipientAmount != null && <span className={styles.payoutLabel}>{unquotedFxSpread ? "Mid-market ref." : isPartialReference ? "Reference est." : "Recipient gets"}</span>}
+                    {quote?.recipientAmount != null && <strong className={styles.phonePayout}>{feeMoney(quote.recipientAmount, to)}</strong>}
                     <strong className={styles.cardAmount} data-move={quote ? flashes[key] : undefined} data-reference={(unquotedFxSpread || isPartialReference) || undefined}>{quote?.recipientAmount != null ? <><RollingPrice key={to} value={quote.recipientAmount} /><small> {to}</small></> : "No payout quote"}</strong>
                     {deliveryText && (
                       <span className={styles.cardDelivery} title={approxDelivery(deliveryText)}>
@@ -399,6 +430,16 @@ export function PriceProviderBrowser(props: Props) {
                       </span>
                     )}
                   </span>
+                </span>
+                <span className={styles.phoneTerms}>
+                  <span><Coins size={13} aria-hidden />
+                    {unquotedFxSpread ? "FX spread extra" : feeChip && fee && quote?.feeAmount != null
+                      ? "Fee " + feeMoney(quote.feeAmount, from) + " (" + feePercent(fee.share) + ")" + (isPartialReference ? " + FX" : "")
+                      : quote?.feeAmount != null && quote.feeCurrency ? "Fee " + feeMoney(quote.feeAmount, quote.feeCurrency)
+                      : quote?.feeBreakdown ?? "Confirm fee"}
+                  </span>
+                  {gap != null && gap >= 0 && <strong data-best={gap === 0}>{gap === 0 ? "Highest payout" : feeMoney(gap, to) + " less"}</strong>}
+                  {promoted && primaryBadge?.kind !== "promoted" && <em>Promoted</em>}
                 </span>
                 <span className={styles.cardFooter}>
                   <span className={styles.cardMeta}>
@@ -423,6 +464,7 @@ export function PriceProviderBrowser(props: Props) {
           if (props.loading && !query) {
             return <RowsSkeleton label={`Checking ${from} → ${to} prices`} />;
           }
+          if (basis !== "all" && !query) return <p className={styles.empty}>No prices for this source.</p>;
           if (query) {
             return (
               <div className={styles.empty}>
@@ -478,6 +520,7 @@ export function PriceProviderBrowser(props: Props) {
             </div>
           );
         })()}
+        {props.reference && <div className={styles.phoneRate}>Mid-market rate <strong>1 {from} = <RollingRate value={props.reference.rate} /> {to}</strong></div>}
         <div className={styles.tableFooter}>
           <span>
             {(() => {
@@ -488,6 +531,7 @@ export function PriceProviderBrowser(props: Props) {
               return parts.length ? parts.join(" · ") : "0 live prices";
             })()}
           </span>
+          <Link className={styles.phoneCompare} href="/docs/pricing">How we compare <ArrowUpRight size={13} /></Link>
         </div>
         <p className={styles.tableNote}>Complete estimates first; public comparisons keep their collection time and conditions. <Link href="/docs/pricing">How comparison works <ArrowUpRight size={10} /></Link></p>
         <BankTT key={from} from={from} to={to} amount={amount} />
@@ -891,7 +935,7 @@ function SelectedProvider({ row, offer, best, reference, from, to, amount, loadi
         </dl>
         <div className={styles.selectedActions}>
           {action.href && !action.disabled
-            ? <Link prefetch={false} href={action.href} target={action.external ? "_blank" : undefined} rel={action.external ? "noreferrer noopener" : undefined} className={styles.providerAction}>{action.label}{action.external ? <ArrowUpRight size={15} aria-hidden /> : <ArrowRight size={15} aria-hidden />}</Link>
+            ? <Link prefetch={false} onClick={action.onOpen} href={action.href} target={action.external ? "_blank" : undefined} rel={action.external ? "noreferrer noopener" : undefined} className={styles.providerAction}>{action.label}{action.external ? <ArrowUpRight size={15} aria-hidden /> : <ArrowRight size={15} aria-hidden />}</Link>
             : <button type="button" disabled className={styles.providerAction}><LockKeyhole size={14} aria-hidden />{action.label}</button>}
           {bookmark}
         </div>

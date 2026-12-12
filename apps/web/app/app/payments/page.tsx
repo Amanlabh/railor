@@ -1,10 +1,11 @@
 import { redirect } from "next/navigation";
-import { desc, eq } from "drizzle-orm";
-import { decisions, getDb, savedCorridors, savedSearches } from "@railor/database";
+import { and, desc, eq } from "drizzle-orm";
+import { decisions, getDb, productEvents, freelancerInvoices, savedCorridors, savedSearches } from "@railor/database";
 import { getSession } from "../../../lib/auth";
 import {
   MAX_RECENT_HISTORY,
   mergeRecentHistory,
+  providerResult,
   type RecentHistoryItem,
 } from "../../../lib/recent-views";
 import { PaymentHistory } from "../../../components/app/payments/payment-history";
@@ -29,7 +30,7 @@ export default async function HistoryPage() {
   const organizationId = session.organization.id;
 
   const db = await getDb();
-  const [recentSearches, recentCorridors, recentDecisions] = await Promise.all([
+  const [recentSearches, recentCorridors, recentDecisions, opened, invoices] = await Promise.all([
     db
       .select({
         id: savedSearches.id,
@@ -65,9 +66,27 @@ export default async function HistoryPage() {
       .orderBy(desc(decisions.evaluatedAt))
       .limit(MAX_RECENT_HISTORY)
       .catch(() => []),
+    db.select().from(productEvents).where(and(
+      eq(productEvents.organizationId, organizationId), eq(productEvents.actorId, session.user.id),
+      eq(productEvents.kind, "provider_opened"),
+    )).orderBy(desc(productEvents.createdAt)).limit(30),
+    db.select().from(freelancerInvoices).where(and(
+      eq(freelancerInvoices.organizationId, organizationId), eq(freelancerInvoices.createdBy, session.user.id),
+    )).orderBy(desc(freelancerInvoices.createdAt)).limit(MAX_RECENT_HISTORY),
   ]);
 
   const serverItems: RecentHistoryItem[] = [
+    ...opened.flatMap((row): RecentHistoryItem[] => {
+      const { name, from, to, amount } = row.data;
+      if (typeof name !== "string" || typeof from !== "string" || typeof to !== "string") return [];
+      const summary = providerResult(row.targetId, name, from, to, Number(amount));
+      return summary ? [{ ...summary, id: row.id, source: "workspace", viewedAt: row.createdAt.toISOString() }] : [];
+    }),
+    ...invoices.map((row): RecentHistoryItem => ({
+      kind: "invoice", id: row.id, href: `/app/freelancer?invoice=${row.id}`,
+      title: `Invoice ${row.invoiceNumber}`, subtitle: `${Number(row.amount).toLocaleString("en-US")} ${row.currency} → ${row.settlementCurrency} · Saved invoice`,
+      viewedAt: row.createdAt.toISOString(), source: "workspace",
+    })),
     ...recentSearches.map((row): RecentHistoryItem => {
       const q = (row.query ?? {}) as Record<string, unknown>;
       const from = typeof q.from === "string" ? q.from.toUpperCase() : null;

@@ -91,7 +91,7 @@ describe("YC-style nav glyphs and liquid-glass navigation", () => {
     expect(pricesMarkup).toContain("Home");
     expect(pricesMarkup).toContain("Convert");
     expect(pricesMarkup).toContain("Compare");
-    expect(pricesMarkup).toContain("Activity");
+    expect(pricesMarkup).toContain("History");
     expect(pricesMarkup).toContain("More");
     expect(pricesMarkup).toMatch(/<a\b(?=[^>]*aria-current="page")(?=[^>]*href="\/app\/prices")[^>]*>/);
 

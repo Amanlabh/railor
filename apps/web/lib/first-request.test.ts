@@ -68,12 +68,16 @@ describe("sign-in to the first authenticated API request", () => {
     const org = session!.organization!;
     const keys = () => state.db.select().from(db.apiKeys).where(eq(db.apiKeys.organizationId, org.id));
     expect(await keys()).toHaveLength(0);
-    const prepared = await prepareAgentKey();
+    const [prepared, duplicate] = (await Promise.all([prepareAgentKey(), prepareAgentKey()]))
+      .sort((a, b) => Number(b.ok) - Number(a.ok));
+    expect(duplicate).toMatchObject({ ok: false, error: "already_exists" });
+    if (!prepared) throw new Error("Missing key result");
+    expect(await keys()).toHaveLength(1);
     expect(prepared).toMatchObject({ ok: true, created: true });
     if (!prepared.ok) throw new Error("Live key setup failed");
-    expect(prepared.secret).toMatch(/^rail_live_/);
+    expect(prepared.secret).toMatch(/^rail_live_.+_railor$/);
     const [key] = await keys();
-    expect(key).toMatchObject({ mode: "live", revealableSecret: null });
+    expect(key).toMatchObject({ label: "Railor", mode: "live", revealableSecret: null });
     const [route] = await state.db.select().from(db.savedCorridors).where(eq(db.savedCorridors.organizationId, org.id));
     const query = developerExampleQuery(org, { ...route.query, namedRail: "SWIFT", endpointType: "bank_account" });
     const request = () => new Request("https://www.railor.xyz/v1/corridors/search", { method: "POST", headers: { Authorization: `Bearer ${prepared.secret}`, "Content-Type": "application/json" }, body: JSON.stringify(query) });

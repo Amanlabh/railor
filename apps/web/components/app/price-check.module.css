@@ -15,10 +15,18 @@
 .modeTabs a[aria-current="page"] { color: var(--color-ink); font-weight: 690; }
 .modeTabs a[aria-current="page"]::after { content:""; position:absolute; inset:auto 0 -1px; height:3px; background:var(--color-orange); border-radius:4px; }
 .quoteControls { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) auto; gap:10px; margin-bottom:6px; container-type:inline-size; }
-.quoteControls > label, .quoteSettings summary { position:relative; display:flex; align-items:center; justify-content:center; height:44px; border-radius:12px; background:var(--color-surface); border:1px solid var(--color-line-strong); }
-.quoteControls select { appearance:none; border:0; width:100%; height:100%; padding:0 28px 0 36px; font-size:clamp(13px,3.7cqi,15px); font-weight:570; cursor:pointer; background:transparent; border-radius:12px; }
-.quoteControls > label svg { width:17px; height:17px; position:absolute; left:11px; color:var(--color-muted); pointer-events:none; }
-.quoteControls > label svg:last-child { left:auto; right:9px; width:15px; color:var(--color-ink); }
+.quotePicker button, .quoteSettings summary { position:relative; display:flex; align-items:center; justify-content:center; height:44px; border-radius:12px; background:var(--color-surface); border:1px solid var(--color-line-strong); }
+.quotePicker { position:relative; min-width:0; }
+.quotePicker button, .quotePicker li { display:flex; width:100%; align-items:center; gap:7px; padding:0 10px; font-size:clamp(13px,3.7cqi,15px); font-weight:570; white-space:nowrap; cursor:pointer; }
+.quotePicker svg { flex:none; width:17px; height:17px; color:var(--color-muted); }
+.quotePicker svg:last-child { margin-left:auto; width:15px; color:currentColor; }
+.quotePicker button[aria-expanded=true] { border-color:var(--color-orange); }
+.quotePicker button[aria-expanded=true] svg:last-child { transform:rotate(180deg); }
+.quotePicker ul { position:absolute; top:calc(100% + 6px); left:0; z-index:31; min-width:178px; width:100%; padding:5px; background:var(--color-surface); border:1px solid var(--color-line); border-radius:14px; box-shadow:var(--shadow-soft); }
+.quotePicker:nth-child(2) ul { right:0; left:auto; }
+.quotePicker li { min-height:42px; border-radius:9px; font-size:14px; }
+.quotePicker li[data-active=true] { background:var(--color-canvas); }
+.quotePicker li[aria-selected=true], .quotePicker li[aria-selected=true] svg { color:var(--color-orange-deep); }
 .quoteSettings { position:relative; }
 .quoteSettings summary { width:44px; cursor:pointer; list-style:none; }
 .quoteSettings summary::-webkit-details-marker { display:none; }
@@ -27,16 +35,17 @@
 .quoteSettings > div > * { display:flex; align-items:center; min-height:42px; gap:9px; }
 .quoteSettings > div > span { justify-content:space-between; border-top:1px solid var(--color-line); }
 @container (max-width:370px) {
-  .quoteControls select { padding:0 18px 0 26px; font-size:12px; }
-  .quoteControls > label svg { width:14px; left:7px; }
-  .quoteControls > label svg:last-child { width:12px; right:4px; }
+  .quotePicker button { padding:0 5px; gap:3px; font-size:12px; }
+  .quotePicker button svg { width:13px; }
   .quoteSettings summary { width:38px; }
   .modeTabs a { gap:4px; font-size:12px; }
   .modeTabs a svg { width:14px; }
 }
 @container (max-width:310px) {
-  .quoteControls > label svg:first-child { display:none; }
-  .quoteControls select { padding-left:7px; }
+  .quotePicker button { flex-direction:column; height:52px; gap:1px; }
+  .quotePicker button svg:last-child { display:none; }
+  .quotePicker ul { min-width:155px; }
+  .quoteSettings summary { height:52px; }
   .modeTabs a { font-size:11px; }
 }
 @media (hover: hover) and (pointer: fine) { .modeTabs a:not([aria-current="page"]):hover { color: var(--color-ink); } }
@@ -1324,4 +1333,63 @@ details[open] > summary.routeLine::after, .routeCompliance[open] summary::after 
 /* Phones: no explanatory line under page headings, so the tool starts higher. */
 @media (max-width: 719px) {
   .pageHeader p { display: none; }
+}
+
+/* Match the viewport, since the desktop list itself is also a narrow column. */
+.phoneSort,.phoneFilter,.phoneHead,.phoneTerms,.phoneCheck,.phoneArrow,.phoneRate,.phoneCompare,.phonePayout,.resetBasis { display:none; }
+@media (max-width:719px) {
+  .compactProviders .tableTools { display:grid; grid-template-columns:minmax(0,1fr) auto 40px; gap:7px; padding:10px; border:0; }
+  .compactProviders .sortPills,.compactProviders .cardTerms,.compactProviders .cardFooter,.compactProviders .selection,.compactProviders .tableNote,
+  .compactProviders .phonePayout + .cardAmount,.compactProviders .payoutLabel:has(+ .phonePayout + .cardAmount:not([data-reference])) { display:none; }
+  .phoneSort,.phoneFilter,.compactProviders .providerSearch { position:relative; display:flex; align-items:center; justify-content:center; gap:6px; height:40px; border:1px solid var(--color-line); border-radius:10px; }
+  .compactProviders .providerSearch { padding:0 8px; }
+  .compactProviders .providerSearch input { width:100%; min-width:0; font-size:16px; }
+  .compactProviders .providerSearch input::placeholder { font-size:13px; }
+  .phoneSort { padding:0 10px; background:var(--color-ink); color:#fff; font-size:13px; font-weight:600; }
+  .phoneSort select,.phoneFilter select { position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:16px; cursor:pointer; }
+  .phoneSort:focus-within,.phoneFilter:focus-within { outline:2px solid var(--color-orange-deep); }
+  .phoneFilter[data-filtered=true] { color:var(--color-orange-deep); border-color:currentColor; }
+  .resetBasis,.phoneHead,.phoneTerms,.phoneTerms > span,.phoneRate,.phoneCompare { display:flex; align-items:center; gap:5px; flex-wrap:wrap; font-size:12px; }
+  .phoneHead { justify-content:space-between; margin:0 9px 5px; padding:6px 12px; border-radius:7px; background:var(--color-canvas); font-weight:620; }
+  .resetBasis { color:var(--color-orange-deep); margin:0 10px 8px; min-height:32px; }
+  .compactProviders .providerRows { grid-template-columns:minmax(0,1fr); gap:0; padding:0 7px; background:var(--color-surface); }
+  .compactProviders .providerRows > li { border:1px solid transparent; border-bottom-color:var(--color-line); border-radius:0; }
+  .compactProviders .providerRows > li:has(.providerRow[aria-pressed=true]) { border-radius:12px; border-color:#a1dcb6; box-shadow:none; }
+  .compactProviders .providerRow { display:grid; grid-template-columns:minmax(0,1fr) minmax(94px,34%); gap:7px; padding:12px 18px 12px 12px; }
+  .compactProviders .providerRow[aria-pressed=true] { background:linear-gradient(110deg,#e9faee,#f6fff9); box-shadow:inset 3px 0 #24984b; }
+  .compactProviders .cardTop,.compactProviders .cardBody { display:contents; }
+  .compactProviders .cardIdentity { gap:8px; align-items:center; }
+  .compactProviders .cardLogo { width:39px !important; height:39px !important; border-radius:10px !important; }
+  .cardNameRow { justify-content:flex-start; gap:4px; }
+  .cardNameGroup { flex:0 1 auto; }
+  .compactProviders .cardPayout { align-self:center; }
+  .phonePayout { display:block; max-width:100%; font:730 clamp(16px,4.55vw,21px)/1.14 var(--font-display); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; letter-spacing:-.03em; }
+  .providerRow[aria-pressed=true] .phonePayout,.phoneTerms strong[data-best=true] { color:#086837; }
+  .compactProviders .providerRow > .phoneArrow,.compactProviders .providerRow > .phoneCheck { display:grid; position:absolute; place-items:center; }
+  .phoneArrow { right:2px; top:calc(50% - 7px); color:var(--color-muted); }
+  .compactProviders .providerRow > .phoneCheck { left:8px; top:8px; width:16px; height:16px; background:#14823f; color:white; border-radius:50%; z-index:2; }
+  .phoneTerms { grid-column:1/-1; margin-left:47px; font-weight:560; gap:5px 10px; overflow-wrap:anywhere; }
+  .phoneTerms strong { padding-left:10px; border-left:1px solid var(--color-line-strong); color:var(--color-muted); font-weight:620; }
+  .phoneRate { padding:12px 12px 0; border-top:1px solid var(--color-line); }
+  .phoneCompare { color:var(--color-orange-deep); font-weight:600; }
+  .compactProviders .tableFooter { padding:7px 12px 12px; flex-wrap:wrap; gap:6px; }
+  .compactProviders .tableFooter > span { font-size:11.5px; }
+}
+@media(max-width:390px) {
+  .phoneSort svg:first-child { display:none; }
+  .phoneSort { padding:0 7px; }
+  .compactProviders .cardLogo { width:30px !important; height:30px !important; }
+  .phoneTerms { margin-left:0; }
+  .compactProviders .providerRow { padding-left:9px; }
+  .compactProviders .providerRow > .phoneCheck { left:5px; top:5px; }
+}
+
+.narrowSearch { display:none; }
+@media (max-width:719px) {
+  .compactProviders .fundingBadge { white-space:normal; max-width:100%; overflow-wrap:anywhere; height:auto; text-align:left; }
+  .compactProviders .productLabel { overflow-wrap:anywhere; }
+}
+@media (max-width:385px) {
+  .compactProviders .providerSearch input::placeholder { color:transparent; }
+  .providerSearch:not(:focus-within) .narrowSearch { display:block; position:absolute; left:28px; pointer-events:none; color:var(--color-muted); font-size:13px; }
 }

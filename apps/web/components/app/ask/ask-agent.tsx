@@ -105,6 +105,7 @@ export interface Turn {
   status: "running" | "done" | "error";
   statusText: string;
   startedAt?: number;
+  completedAt?: number;
   understanding?: string;
   assumptions: string[];
   agents: AgentState[];
@@ -746,7 +747,7 @@ function applyEvent(turn: Turn, event: AgentEvent): Turn {
         preview: { headline: event.headline, options: event.options, evidence: event.evidence },
       };
     case "answer":
-      return { ...turn, status: "done", answer: event.answer, model: event.model };
+      return { ...turn, status: "done", completedAt: Date.now(), answer: event.answer, model: event.model };
     case "emailed":
       return { ...turn, emailed: { to: event.to, sent: event.sent } };
     case "usage":
@@ -803,11 +804,18 @@ export function AskAgent({
   /** Turns asked in this visit: only these type their answer in; history opens fully written. */
   const liveTurnIds = useRef(new Set<string>());
   const modelPickerRef = useRef<HTMLDivElement | null>(null);
+  const historyTurn = useRef<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const saved = loadThreads(storageKey);
     setThreads(saved);
+    const target = new URLSearchParams(window.location.search).get("turn");
+    const thread = target && saved.find(t => t.turns.some(turn => turn.id === target));
+    if (thread) {
+      historyTurn.current = target;
+      selectThread(thread);
+    }
     setLoaded(true);
   }, [storageKey]);
 
@@ -868,6 +876,11 @@ export function AskAgent({
   }, [moreOpen]);
 
   useEffect(() => {
+    if (historyTurn.current && turns.length) {
+      document.getElementById("question-" + historyTurn.current)?.scrollIntoView({ block: "start" });
+      historyTurn.current = null;
+      return;
+    }
     endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
   }, [turns.length, turns[turns.length - 1]?.status]);
 
@@ -1630,7 +1643,7 @@ export function TurnView({
   const isPro = normMode === "ultron_pro";
   return (
     <article className={styles.turn} data-product={spec.id}>
-      <div className={styles.questionRow}>
+      <div id={"question-" + turn.id} className={styles.questionRow}>
         <div className={styles.questionBubble} data-ultron={turn.ultron ? "true" : "false"}>
           {turn.ultron && (
             <div className={styles.questionModeTag}>

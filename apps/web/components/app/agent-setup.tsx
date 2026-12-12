@@ -55,6 +55,10 @@ export function AgentSetup({ baseUrl, canManage, initialClient, embedded = false
     start(async () => {
       try {
         const result = await prepareAgentKey();
+        if (!result.ok && "error" in result && result.error === "already_exists") {
+          go(1);
+          return;
+        }
         if (!result.ok) {
           setError("Ask a workspace owner or admin to prepare a live API key.");
           return;
@@ -112,7 +116,7 @@ export function AgentSetup({ baseUrl, canManage, initialClient, embedded = false
                     <button type="button" className={styles.iconAction} aria-label="Copy API key" onClick={() => copy(key.secret, "API key")}><Copy size={17} aria-hidden /></button>
                   </div>
                   <p className={styles.note}>Save this key now — live keys are shown once. Enter it in your client or local environment and keep it out of chat.</p>
-                </section> : <p className={styles.note}>Use a workspace API key supplied by your owner or admin.</p>}
+                </section> : <p className={styles.note}>{canManage ? <>Use your saved live key. If you lost it, <Link href="/app/developers">replace it in API keys</Link>.</> : "Ask your workspace admin to connect this client."}</p>}
                 <div className={styles.promptBox}>
                   <div className={styles.boxHead}><h2>Setup prompt</h2></div>
                   <div className={styles.promptText} tabIndex={0} aria-label="Setup prompt">{prompt}</div>

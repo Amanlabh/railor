@@ -25,6 +25,7 @@ import {
 } from "@railor/core";
 import { withOrgLock } from "./entitlements";
 import type { CorridorQuery, OnboardingAnswers } from "@railor/types";
+import { newLiveSecret } from "./live-key";
 import { randomBytes } from "node:crypto";
 import { hashApiKey, suggestedOrgName } from "./auth";
 import { backfillWatchlistAlerts } from "./alerting";
@@ -89,11 +90,14 @@ export async function createApiKey(
   label: string,
   mode: "test" | "live",
 ) {
-  return withOrgLock(organizationId, (db) => insertApiKey(db, organizationId, userId, label, mode));
+  return withOrgLock(organizationId, async db => {
+    if (mode === "live" && await hasLiveKey(db, organizationId)) throw new Error("Live key already exists");
+    return insertApiKey(db, organizationId, userId, label, mode);
+  });
 }
 
 async function insertApiKey(db: RailorDb, organizationId: string, userId: string | null, label: string, mode: "test" | "live") {
-  const secret = `rail_${mode}_${randomBytes(24).toString("base64url")}`;
+  const secret = mode === "live" ? newLiveSecret() : `rail_${mode}_${randomBytes(24).toString("base64url")}`;
   const [key] = await db
     .insert(apiKeys)
     .values({
@@ -111,11 +115,18 @@ async function insertApiKey(db: RailorDb, organizationId: string, userId: string
   return { key, secret };
 }
 
-/** Provisions a live workspace API key for AI/MCP setup (shown once when created). */
+async function hasLiveKey(db: RailorDb, organizationId: string) {
+  const [existing] = await db.select({ id: apiKeys.id }).from(apiKeys)
+    .where(and(eq(apiKeys.organizationId, organizationId), eq(apiKeys.mode, "live"), isNull(apiKeys.revokedAt))).limit(1);
+  return Boolean(existing);
+}
+
+// Both setup entry points check and create under the same organization row lock.
 export async function createAgentLiveKey(organizationId: string, userId: string) {
-  return withOrgLock(organizationId, async (db) => {
-    const { secret } = await insertApiKey(db, organizationId, userId, "AI & MCP live key", "live");
-    return { secret, created: true };
+  return withOrgLock(organizationId, async db => {
+    if (await hasLiveKey(db, organizationId)) return { created: false as const };
+    const { secret, key } = await insertApiKey(db, organizationId, userId, "Railor", "live");
+    return { secret, id: key!.id, created: true as const };
   });
 }
 

@@ -38,7 +38,7 @@ export async function loadDeveloperData() {
     label: k.label,
     mode: k.mode,
     prefix: k.prefix,
-    secret: canManage ? k.revealableSecret : null,
+    secret: null,
     lastUsedAt: k.lastUsedAt?.toISOString() ?? null,
     createdAt: k.createdAt.toISOString(),
     revoked: Boolean(k.revokedAt),

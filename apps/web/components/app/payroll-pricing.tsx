@@ -1,5 +1,7 @@
 "use client";
 
+import { useRecordResult } from "./result-history";
+
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { animate, AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowRight, ChevronDown, CircleCheck, Download, FileSpreadsheet, FileText, HandCoins, Info, Loader2, Lock, Plus, RefreshCw, RotateCcw, Send, Sparkles, TrendingDown, UploadCloud, Wallet, Zap } from "lucide-react";
@@ -61,6 +63,7 @@ export function PayrollPricing({ defaultCurrency, payslips }: { defaultCurrency:
   const input = useRef<HTMLInputElement>(null);
   const [sourceCurrency, setSourceCurrency] = useState(PUBLICLY_PRICED.has(defaultCurrency) ? defaultCurrency : "USD");
   const [side, setSide] = useState<AmountSide>("send");
+  const record = useRecordResult();
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [priced, setPriced] = useState<{ side: AmountSide; currency: string; quotes: Map<string, PayrollQuote> } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -109,6 +112,8 @@ export function PayrollPricing({ defaultCurrency, payslips }: { defaultCurrency:
       if (!/\.(csv|xlsx)$/i.test(file.name)) throw new Error("Choose a CSV or XLSX spreadsheet.");
       const table = await readTable(file);
       if (table.length < 2) throw new Error("This sheet has no rows under the header.");
+      record({ kind: "payroll", href: "/app/payroll", title: "Payroll sheet imported",
+        subtitle: `${table.length - 1} row${table.length === 2 ? "" : "s"} · ${file.name.toLowerCase().endsWith(".csv") ? "CSV" : "XLSX"}` });
       load({ name: file.name, table, columns: detectPayrollColumns(table[0]!), source: "file" });
       setImporting(false);
     } catch (error) {
@@ -126,6 +131,8 @@ export function PayrollPricing({ defaultCurrency, payslips }: { defaultCurrency:
   }
 
   function addPayslips(figures: PayslipFigures[]) {
+    if (figures.length) record({ kind: "payroll", href: "/app/payroll", title: "Payslips imported",
+      subtitle: `${figures.length} payslip${figures.length === 1 ? "" : "s"} added to payroll` });
     const base = sheet?.source === "payslips" ? sheet.table : [PAYSLIP_HEADER];
     const table = [...base, ...figures.map((figure) => [figure.label, figure.country ?? "", figure.currency ?? "", figure.netPay ?? ""])];
     load({ name: "Imported payslips", table, columns: detectPayrollColumns(PAYSLIP_HEADER), source: "payslips" });
@@ -140,6 +147,10 @@ export function PayrollPricing({ defaultCurrency, payslips }: { defaultCurrency:
       const response = await fetch("/api/payroll", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sourceCurrency, amountSide: side, payouts: rows.map((row) => ({ id: row.id, amount: row.amount, currency: row.currency, country: row.country })) }) });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error ?? "Payroll pricing failed. Try again.");
+      const priced = (body.quotes as PayrollQuote[]).filter(q => q.status === "priced" || q.status === "estimate");
+      if (priced.length) record({ kind: "payroll", href: "/app/payroll",
+        title: sheet?.source === "example" ? "Example payroll priced" : "Payroll pricing",
+        subtitle: `${priced.length} of ${rows.length} payout${rows.length === 1 ? "" : "s"} priced · ${sourceCurrency} → ${[...new Set(rows.map(r => r.currency))].join(", ")}` });
       setPriced({ ...request, quotes: new Map((body.quotes as PayrollQuote[]).map((quote) => [quote.id, quote])) });
     } catch (error) {
       toast.error("Couldn’t price this payroll", (error as Error).message);

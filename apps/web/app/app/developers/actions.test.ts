@@ -28,6 +28,7 @@ describe("primary API key replacement", () => {
   it("replaces only the selected key and preserves mode, cap and one-time live storage", async () => {
     const old = await seed(); const unrelated = await seed(); const result = await regenerateKey(old.id);
     expect(result.ok).toBe(true); if (!result.ok) throw new Error(result.error);
+    expect(result.secret).toMatch(/_railor$/);
     const [replacement] = await state.db.select().from(database.apiKeys).where(eq(database.apiKeys.id, result.id));
     expect(replacement).toMatchObject({ mode: "live", monthlyRequestCap: 71, revealableSecret: null, keyHash: createHash("sha256").update(result.secret).digest("hex") });
     const rows = await state.db.select().from(database.apiKeys);
@@ -35,11 +36,11 @@ describe("primary API key replacement", () => {
     expect(rows.find((key: any) => key.id === unrelated.id).revokedAt).toBeNull();
     expect(await regenerateKey(old.id)).toMatchObject({ ok: false });
   });
-  it("preserves revealable test keys and prevents cross-workspace mutations", async () => {
+  it("rejects rotation of legacy test keys and prevents cross-workspace mutations", async () => {
     const old = await seed(state.orgId, "test"); const result = await regenerateKey(old.id);
-    expect(result.ok).toBe(true); if (!result.ok) throw new Error(result.error);
-    const [replacement] = await state.db.select().from(database.apiKeys).where(eq(database.apiKeys.id, result.id));
-    expect(replacement.revealableSecret).toBe(result.secret);
+    expect(result.ok).toBe(false);
+    const [unchanged] = await state.db.select().from(database.apiKeys).where(eq(database.apiKeys.id, old.id));
+    expect(unchanged.revokedAt).toBeNull();
     const other = await seed(otherOrg); expect(await regenerateKey(other.id)).toMatchObject({ ok: false }); expect(await revokeKey(other.id)).toMatchObject({ ok: false });
   });
   it.each(["viewer", "member"])("rejects key replacement and revocation for %s", async role => {

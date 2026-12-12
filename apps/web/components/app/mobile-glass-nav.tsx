@@ -19,7 +19,7 @@ const MOBILE_TABS: MobileTab[] = [
   { id: "home", href: "/app", label: "Home", glyph: "home" },
   { id: "convert", href: "/app/prices", label: "Convert", glyph: "convert" },
   { id: "compare", href: "/app/compare", label: "Compare", glyph: "compare" },
-  { id: "activity", href: "/app/payments", label: "Activity", glyph: "activity" },
+  { id: "activity", href: "/app/payments", label: "History", glyph: "activity" },
 ];
 
 const GLIDE_SPRING = {
@@ -46,7 +46,7 @@ function resolveActiveIndex(pathname: string, area: WorkspaceArea, mobileOpen: b
   if (pathname === "/app" || area === "Home") return 0;
   if (area === "Transfer") return 1;
   if (area === "Routes") return 2;
-  if (area === "Activity") return 3;
+  if (area === "History") return 3;
   return 4;
 }
 

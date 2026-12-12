@@ -1,8 +1,11 @@
 "use client";
 
+import { comparisonResult, providerResult } from "../../lib/recent-views";
+import { useRecordResult } from "./result-history";
+
 import Link from "next/link";
 import { contextForDirection, contextForPair, countryCurrency, CURRENCY_HOME_COUNTRY, defaultAmountForCurrency, pairForSender, presetsForCurrency } from "../../lib/price-destination";
-import { ArrowDownToLine, ArrowUpFromLine, Building2, Laptop, SlidersHorizontal, UserRound } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Building2, Laptop, SlidersHorizontal, UserRound, Check } from "lucide-react";
 
 import { PairActions, SavedPairsStrip, TransferBookmarkButton } from "../price/pair-actions";
 import { RelatedGuides } from "../marketing/guides/related-guides";
@@ -10,7 +13,7 @@ import type { Plan } from "../../lib/plans";
 import { savedProviderSlug } from "../../lib/saved-transfer";
 import { goHref } from "../../lib/provider-go";
 import type { SavedPair } from "../../lib/saved-pairs";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useId, useCallback, useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowDownUp, ArrowLeftRight, ArrowUpRight, ChevronDown, Info, LoaderCircle, LockKeyhole, RefreshCw, Search, ShieldCheck, TriangleAlert } from "lucide-react";
 import type { CustomerContext, PriceBasis, PriceCheckResult, PriceRow, RowWebCheck } from "@railor/core";
@@ -300,6 +303,7 @@ export function SwapQuote({ mode, basePath, currencies, initial, initialResult, 
   const [saved, setSaved] = useState<SavedPair[]>(savedPairs ?? []);
   const [from, setFrom] = useState(initial.from);
   const [to, setTo] = useState(initial.to);
+  const record = useRecordResult();
   const [amountText, setAmountText] = useState(String(initial.amount));
   const [market, setMarket] = useState(initial.market);
   const [context, setContext] = useState(initial.context);
@@ -323,7 +327,7 @@ export function SwapQuote({ mode, basePath, currencies, initial, initialResult, 
   const [flashes, setFlashes] = useState<Record<string, "up" | "down">>({});
   const controller = useRef<AbortController | null>(null);
   const previous = useRef<Record<string, number>>({});
-  const firstRun = useRef(true);
+  const lastInput = useRef("");
   const touchedAt = useRef(0);
   useEffect(() => {
     const touch = () => { touchedAt.current = Date.now(); };
@@ -345,9 +349,18 @@ export function SwapQuote({ mode, basePath, currencies, initial, initialResult, 
     const next = { scope, slug, rowKey };
     selectionRef.current = next;
     setSelection(next);
+    const row = visibleRows.find(r => priceRowKey(r) === rowKey);
+    if (result && row) {
+      const q = new URLSearchParams({ from, to, amount: String(amount), market: market ? "1" : "0", ...contextParams(context) });
+      if (destinationCountry) q.set("destinationCountry", destinationCountry);
+      const slugKey = savedProviderSlug(slug);
+      if (slugKey) q.set("provider", slugKey);
+      const summary = comparisonResult(result, q, row);
+      if (summary) record(summary);
+    }
   }
 
-  const load = useCallback(async (options?: { background?: boolean }) => {
+  const load = useCallback(async (options?: { background?: boolean; poll?: boolean }) => {
     if (!valid || cardComingSoon) return;
     controller.current?.abort();
     const ctl = new AbortController();
@@ -379,6 +392,10 @@ export function SwapQuote({ mode, basePath, currencies, initial, initialResult, 
       const pin = selectionRef.current;
       const savedSlug = pin.scope === scope ? savedProviderSlug(pin.slug) : undefined;
       if (mode === "app" && savedSlug) q.set("provider", savedSlug);
+      if (!options?.poll && priceResponseMatches(body, { from, to, amount, market, context, destinationCountry })) {
+        const summary = comparisonResult(body, q);
+        if (summary) record(summary);
+      }
       window.history.replaceState(null, "", `${basePath}?${q}`);
     } catch (e) {
       if (!ctl.signal.aborted && controller.current === ctl && (e as Error).name !== "AbortError") {
@@ -392,12 +409,15 @@ export function SwapQuote({ mode, basePath, currencies, initial, initialResult, 
         setManualRefreshing(false);
       }
     }
-  }, [valid, cardComingSoon, from, to, amount, market, context, destinationCountry, basePath, scope, mode]);
+  }, [valid, cardComingSoon, from, to, amount, market, context, destinationCountry, basePath, scope, mode, record]);
 
   // Re-quote on any input change (typing waits a beat); a new pair resets the flash baseline.
   useEffect(() => {
-    if (firstRun.current) {
-      firstRun.current = false;
+    const key = JSON.stringify([from, to, amountText, market, context, destinationCountry]);
+    if (lastInput.current === key) return;
+    const initialLoad = !lastInput.current;
+    lastInput.current = key;
+    if (initialLoad) {
       previous.current = Object.fromEntries((initialResult?.rows ?? []).flatMap((r) => (r.recipientAmount === null ? [] : [[priceRowKey(r), r.recipientAmount]])));
       return;
     }
@@ -414,7 +434,7 @@ export function SwapQuote({ mode, basePath, currencies, initial, initialResult, 
     return () => window.clearInterval(tick);
   }, []);
   useEffect(() => {
-    if (!loading && valid && !cardComingSoon && document.visibilityState === "visible" && now - touchedAt.current < IDLE_AFTER_MS && now - fetchedAt >= REFRESH_SECONDS * 1000) void load({ background: true });
+    if (!loading && valid && !cardComingSoon && document.visibilityState === "visible" && now - touchedAt.current < IDLE_AFTER_MS && now - fetchedAt >= REFRESH_SECONDS * 1000) void load({ background: true, poll: true });
   }, [now, fetchedAt, loading, valid, cardComingSoon, load]);
 
   useEffect(() => {
@@ -549,10 +569,15 @@ export function SwapQuote({ mode, basePath, currencies, initial, initialResult, 
   const site = link?.href ?? (chosenSlug ? providerSite(chosenSlug) : null);
   const outbound = chosenSlug && site ? goHref(chosenSlug, transfer) ?? site : null;
   const sourceUrl = selected?.source?.url && /^https:\/\//.test(selected.source.url) ? selected.source.url : null;
-  const cta: { label: string; href?: string; external?: boolean; disabled?: boolean; secondary?: { label: string; href: string; external?: boolean } } = !valid
+  function recordHandoff() {
+    if (!chosenSlug) return;
+    const visit = providerResult(chosenSlug, chosenName, from, to, amount);
+    if (visit) record(visit);
+  }
+  const cta: { onOpen?: () => void; label: string; href?: string; external?: boolean; disabled?: boolean; secondary?: { label: string; href: string; external?: boolean } } = !valid
     ? { label: from === to ? "Pick two different currencies" : "Enter an amount", disabled: true }
     : site
-      ? { label: `Go to ${chosenName}`, href: outbound ?? site, external: true, ...(sourceUrl && !sourceUrl.startsWith(site) ? { secondary: { label: "See where this price came from", href: sourceUrl, external: true } } : {}) }
+      ? { onOpen: recordHandoff, label: `Go to ${chosenName}`, href: outbound ?? site, external: true, ...(sourceUrl && !sourceUrl.startsWith(site) ? { secondary: { label: "See where this price came from", href: sourceUrl, external: true } } : {}) }
       : sourceUrl
         ? { label: `See ${chosenName}’s pricing`, href: sourceUrl, external: true }
         : { label: loading ? "Fetching prices…" : chosenName ? `${chosenName} has no public site link yet` : "Select a provider", disabled: true };
@@ -565,31 +590,14 @@ export function SwapQuote({ mode, basePath, currencies, initial, initialResult, 
         <div className="relative z-10 flex flex-col gap-1.5 sm:gap-2">
           {savedPairs ? <SavedPairsStrip saved={saved} active={picked && bookmark ? bookmark : transfer} onSaved={setSaved} /> : null}
           <div className={styles.quoteControls}>
-            <label>
-              {context.profile === "business" ? <Building2 /> : context.profile === "personal" ? <UserRound /> : <Laptop />}
-              <select aria-label="Profile" value={context.profile === "sole_proprietor" ? "freelancer" : context.profile}
-                onChange={e => {
-                  const profile = e.target.value as CustomerContext["profile"];
-                  setContext(c => ({
-                    ...c, profile,
-                    purpose: profile === "personal" ? "personal" : c.purpose === "personal" ? "services" : c.purpose,
-                    paymentMethod: c.direction === "receive" ? profile === "personal" ? "transfer_service" : "local_bank" : undefined,
-                  }));
-                }}>
-                <option value="personal">Personal</option>
-                <option value="freelancer">Freelancer</option>
-                <option value="business">Business</option>
-              </select>
-              <ChevronDown />
-            </label>
-            <label>
-              {context.direction === "receive" ? <ArrowDownToLine /> : <ArrowUpFromLine />}
-              <select aria-label="Payment direction" value={context.direction} onChange={e => chooseDirection(e.target.value === "send" ? "send" : "receive")}>
-                <option value="receive">Getting paid</option>
-                <option value="send">Paying abroad</option>
-              </select>
-              <ChevronDown />
-            </label>
+            <QuotePicker label="Profile" options={profiles}
+              value={context.profile === "sole_proprietor" ? "freelancer" : context.profile}
+              onChange={profile => setContext(c => ({
+                ...c, profile,
+                purpose: profile === "personal" ? "personal" : c.purpose === "personal" ? "services" : c.purpose,
+                paymentMethod: c.direction === "receive" ? profile === "personal" ? "transfer_service" : "local_bank" : undefined,
+              }))} />
+            <QuotePicker label="Payment direction" options={directions} value={context.direction} onChange={chooseDirection} />
             {!cardComingSoon && <details className={styles.quoteSettings} onKeyDown={e => {
               if (e.key === "Escape") { e.currentTarget.open = false; e.currentTarget.querySelector("summary")?.focus(); }
             }} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }}>
@@ -717,6 +725,8 @@ export function SwapQuote({ mode, basePath, currencies, initial, initialResult, 
           {"href" in cta && cta.href ? (
             <Link
               href={cta.href}
+              prefetch={false}
+              onClick={cta.onOpen}
               target={"external" in cta && cta.external ? "_blank" : undefined}
               rel={"external" in cta && cta.external ? "noreferrer noopener" : undefined}
               className="mt-0.5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[var(--color-orange)] px-5 py-2.5 text-[14px] font-bold text-[#fff] shadow-[0_10px_30px_-12px_rgba(233,90,44,.8)] transition hover:bg-[#d94c22] sm:mt-1 sm:py-3.5 sm:text-[15px]"
@@ -885,4 +895,63 @@ function QuoteRow({ row, best, selected, flash, onPick, mode, connected }: { row
       {row.side === "payer" ? null : <ConnectionLink slug={row.providerSlug} name={row.providerName} mode={mode} connected={connected} />}
     </li>
   );
+}
+
+const profiles = [
+  { value: "personal", label: "Personal", icon: UserRound },
+  { value: "freelancer", label: "Freelancer", icon: Laptop },
+  { value: "business", label: "Business", icon: Building2 },
+] as const;
+const directions = [
+  { value: "receive", label: "Getting paid", icon: ArrowDownToLine },
+  { value: "send", label: "Paying abroad", icon: ArrowUpFromLine },
+] as const;
+
+function QuotePicker<T extends string>({ label, options, value, onChange }: {
+  label: string; options: readonly { value: T; label: string; icon: typeof Laptop }[];
+  value: T; onChange: (value: T) => void;
+}) {
+  const id = useId();
+  const container = useRef<HTMLDivElement>(null);
+  const [cursor, setCursor] = useState<number | null>(null);
+  const selected = Math.max(0, options.findIndex(item => item.value === value));
+  const current = options[selected]!;
+  const open = cursor !== null;
+  useEffect(() => {
+    if (!open) return;
+    function outside(e: PointerEvent) {
+      if (!container.current?.contains(e.target as Node)) setCursor(null);
+    }
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open]);
+  function pick(index: number) {
+    setCursor(null);
+    onChange(options[index]!.value);
+  }
+  return <div className={styles.quotePicker} ref={container}>
+    <button type="button" role="combobox" aria-label={label} aria-expanded={open} aria-controls={open ? id : undefined}
+      aria-activedescendant={open ? id + cursor : undefined} onBlur={() => setCursor(null)}
+      onClick={() => setCursor(open ? null : selected)}
+      onKeyDown={e => {
+        if (e.key === "Escape") { setCursor(null); return; }
+        if (e.key === "Tab") return;
+        if (e.key === "ArrowDown") setCursor(open ? (cursor + 1) % options.length : selected);
+        else if (e.key === "ArrowUp") setCursor(open ? (cursor + options.length - 1) % options.length : selected);
+        else if (e.key === "Home") setCursor(0);
+        else if (e.key === "End") setCursor(options.length - 1);
+        else if (open && (e.key === "Enter" || e.key === " ")) pick(cursor);
+        else return;
+        e.preventDefault();
+      }}>
+      <current.icon aria-hidden />{current.label}<ChevronDown aria-hidden />
+    </button>
+    {open && <ul id={id} role="listbox" aria-label={label}>
+      {options.map(({ value: key, label: name, icon: Icon }, index) =>
+        <li key={key} id={id + index} role="option" aria-selected={value === key} data-active={index === cursor}
+          onMouseDown={e => e.preventDefault()} onMouseEnter={() => setCursor(index)} onClick={() => pick(index)}>
+          <Icon aria-hidden />{name}{value === key && <Check aria-hidden />}
+        </li>)}
+    </ul>}
+  </div>;
 }
