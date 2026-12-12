@@ -33,7 +33,7 @@ export function HomeHero({
           <HeroVideo />
           <div className={styles.content}>
             <div className={styles.copy} data-settle>
-              <Link href="/providers" className={`${styles.badge} press`}>
+              <Link href="/coverage" className={`${styles.badge} press`}>
                 <span className={styles.logoStack} aria-hidden="true">
                   {BADGE_LOGOS.map(([slug, name]) => (
                     <ProviderLogo key={slug} slug={slug} name={name} size={20} loading="eager" />
