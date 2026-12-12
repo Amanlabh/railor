@@ -5,9 +5,17 @@ import sitemap from "../app/sitemap";
 import { COUNTRY_SEO_PAGES, buildCountrySeoPage, countrySeoPath } from "./country-seo";
 import { SEO_PAGES } from "./seo-pages";
 import { absoluteUrl, isPrivatePath, pageMetadata } from "./seo";
-import { breadcrumbJsonLd, faqJsonLd, itemListJsonLd } from "./seo-schema";
+import { organizationJsonLd, websiteJsonLd, webApplicationJsonLd, breadcrumbJsonLd, faqJsonLd, itemListJsonLd } from "./seo-schema";
 
 describe("canonical URLs", () => {
+  it("uses Railor as the only brand name across homepage entities", () => {
+    for (const entity of [organizationJsonLd(), websiteJsonLd(), webApplicationJsonLd()]) {
+      expect(entity.name).toBe("Railor");
+      expect(entity).not.toHaveProperty("alternateName");
+      expect(entity.url).toBe(absoluteUrl("/"));
+    }
+  });
+
   it("never carries a query string, fragment or double slash", () => {
     expect(absoluteUrl("/prices?from=USD#top")).toMatch(/\/prices$/);
     expect(absoluteUrl("/")).not.toMatch(/\/$/);
