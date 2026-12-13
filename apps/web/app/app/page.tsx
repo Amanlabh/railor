@@ -1,3 +1,4 @@
+import type { Viewport } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -28,6 +29,9 @@ import styles from "../../components/app/dashboard/dashboard.module.css";
 import { COMING_SOON } from "../../lib/coming-soon";
 
 export const dynamic = "force-dynamic";
+
+// Keep dashboard controls at native size even on wider phones.
+export const viewport: Viewport = { initialScale: 1, themeColor: "#ffffff" };
 export const metadata = { title: "Home" };
 
 /** Where the workspace is registered decides the clock its greeting reads; anywhere else reads UTC. */

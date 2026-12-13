@@ -40,6 +40,8 @@ export function startTelemetry(): void {
   if (POSTHOG_KEY) {
     posthog.init(POSTHOG_KEY, {
       api_host: "/ingest",
+      // Keep the SDK loader out of streamed React content (including JSON-LD).
+      external_scripts_inject_target: "head",
       ui_host: process.env.NEXT_PUBLIC_POSTHOG_UI_HOST ?? "https://us.posthog.com",
       persistence: "memory",
       autocapture: false,
