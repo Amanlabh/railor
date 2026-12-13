@@ -27,7 +27,7 @@ export default async function PricingPage() {
       <PlanCards current={current} forSale={forSale} action={(tier) => {
         if (tier === "free") return <Link href={session ? "/app/prices" : "/login?intent=start"}>{session ? "Compare prices" : "Start free"}</Link>;
         if (tier === "developer") return <Link href={session ? "/app/developers" : "/login?intent=start"}>Get an API key</Link>;
-        if (tier === "enterprise") return <Link href="/contact?topic=enterprise">Contact us</Link>;
+        if (tier === "enterprise") return <Link href="/contact?topic=enterprise">Contact sales ↗</Link>;
         if (!forSale.includes(tier as PaidPlan)) return <button type="button" disabled>Coming soon</button>;
         return <Link href={session ? "/app/upgrade" : "/login?intent=start"}>Get {PLAN_PRICES[tier as PaidPlan].name}</Link>;
       }} />

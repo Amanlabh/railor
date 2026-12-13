@@ -6,8 +6,7 @@ import { getSession } from "../../../lib/auth";
 import { getEntitlement } from "../../../lib/entitlements";
 import { availableMethods } from "../../../lib/billing/config";
 import { billingErrorText } from "../../../lib/billing/errors";
-import { PLAN_PRICES, planName, type PaidPlan, PAID_PLANS, PLAN_LIMITS } from "../../../lib/plans";
-import { ProductHeader } from "../../../components/app/product-ui";
+import { PLAN_PRICES, planName, type PaidPlan, PAID_PLANS } from "../../../lib/plans";
 import { PlanCards } from "../../../components/plans/plan-cards";
 import styles from "../../../components/plans/billing.module.css";
 
@@ -63,7 +62,16 @@ export default async function UpgradePage({ searchParams }: { searchParams: Prom
   };
 
   return <div className="max-w-[1200px] space-y-6">
-    <ProductHeader eyebrow={`${planName(entitlement.plan)} plan`} title="Pick what Railor watches for you." description="Comparing prices stays free. Plans add rate alerts, more saved transfers, route monitoring and API volume." />
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Choose your plan</h1>
+        <p className="mt-2 text-[var(--color-muted)]">Price comparisons in the app are free on every plan.</p>
+      </div>
+      <div className="flex items-center gap-3 text-sm">
+        <span>{planName(entitlement.plan)} plan · USD</span>
+        <Link className="inline-flex items-center gap-2 rounded-full border border-[var(--color-line)] px-4 py-2" href="/app/wallet"><Wallet size={16} />Wallet</Link>
+      </div>
+    </header>
     {error ? <p role="alert" className={styles.notice} data-tone="bad">{error}</p> : null}
     {done ? <p role="status" className={styles.notice} data-tone="ok"><CircleCheck size={16} aria-hidden />{done}</p> : null}
     {subscription ? (
@@ -90,10 +98,15 @@ export default async function UpgradePage({ searchParams }: { searchParams: Prom
       if (tier === "free") return <span className="muted">Always free</span>;
       if (tier === "founding") return null;
       if (tier === "developer") return <Link href="/app/developers">Open Developers</Link>;
-      if (tier === "enterprise") return <Link href="/contact?topic=enterprise">Contact us</Link>;
+      if (tier === "enterprise") return <Link href="/contact?topic=enterprise">Contact sales ↗</Link>;
       if (entitlement.plan === "founding") return <span className="muted">Included in your Founding plan</span>;
       if (!canBuy) return <span className="muted">Ask a workspace owner or admin to upgrade.</span>;
-      return payButtons(tier);
+      return (
+        <details open={Boolean(returnedCode) || undefined}>
+          <summary>{renewing ? "Review" : "Choose"} {planName(tier)}</summary>
+          {payButtons(tier)}
+        </details>
+      );
     }} />
     <p className="text-sm text-[var(--color-muted)]">
       {(() => {
@@ -102,7 +115,7 @@ export default async function UpgradePage({ searchParams }: { searchParams: Prom
         return plusMethods.cardProvider === "dodo"
           ? "Card and UPI payments are handled by Dodo Payments, which adds any tax at checkout."
           : "Card payments are handled by Creem, which adds any tax at checkout.";
-      })()} The Free plan keeps {PLAN_LIMITS.free.apiRequests} monthly API requests and unlimited price checks. <Link href="/legal/refunds" className="underline">Refund policy</Link>.
+      })()} <Link href="/legal/refunds" className="underline">Refund policy</Link>.
       {entitlement.validUntil && entitlement.plan !== "free" && !subscription ? <> Your {planName(entitlement.plan)} plan runs until {day(entitlement.validUntil)}.</> : null}
     </p>
   </div>;
