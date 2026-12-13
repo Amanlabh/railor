@@ -27,6 +27,7 @@ export function RouteComparisonBoard({
   initialCountry,
   initialRoute,
   initialRates = {},
+  initialCustomer = "business",
 }: {
   providers: CompareProviderOption[];
   countries: PickerOption[];
@@ -34,12 +35,13 @@ export function RouteComparisonBoard({
   initialCountry: string;
   initialRoute?: { from: string; to: string };
   initialRates?: Record<string, number>;
+  initialCustomer?: Draft["customerType"];
 }) {
   const [draft, setDraft] = useState<Draft>({
     providers: initialProviders,
     from: initialRoute?.from ?? "",
     to: initialRoute?.to ?? "",
-    customerType: "business",
+    customerType: initialCustomer,
   });
   const [routeOpen, setRouteOpen] = useState(Boolean(initialRoute));
   const [comparison, setComparison] = useState<RouteComparison | null>(null);

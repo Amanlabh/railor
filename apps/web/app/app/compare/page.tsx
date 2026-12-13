@@ -1,7 +1,7 @@
 import { fxTicker, loadProviderSummaries, loadReferenceData } from "@railor/core";
 import { getSession } from "../../../lib/auth";
 import { PRESET_COMPARISONS } from "../../../lib/compare-presets";
-import { RouteComparisonBoard } from "../../../components/app/route-comparison-board";
+import { ProviderWorkspace } from "../../../components/app/provider-workspace";
 import { requireSignedIn } from "../../../lib/sign-in-gate";
 import { CompareTypeTabs } from "../../../components/app/compare-type-tabs";
 import { GatewayMatchupBoard } from "../../../components/price/gateway-matchup-board";
@@ -67,8 +67,7 @@ export default async function ComparePage({
 
   return (
     <div className="flex flex-col gap-5">
-      <CompareTypeTabs type="providers" />
-      <RouteComparisonBoard
+      <ProviderWorkspace
         providers={providers}
         countries={countries}
         initialProviders={[selected[0] ?? "", selected[1] ?? ""]}
