@@ -32,7 +32,7 @@ export function MetabolicVsAiSection({ signedIn: _signedIn = false }: { signedIn
 
   const [mounted, setMounted] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
-  const [currentFrame, setCurrentFrame] = useState(0);
+  const [ultronActive, setUltronActive] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [comparison, setComparison] = useState<Awaited<ReturnType<typeof loadComparison>> | null>(null);
 
@@ -59,7 +59,7 @@ export function MetabolicVsAiSection({ signedIn: _signedIn = false }: { signedIn
       setReducedMotion(mqMotion.matches);
       setIsMobile(mqMobile.matches);
       if (mqMotion.matches) {
-        setCurrentFrame(COMPARISON_STILL_FRAME);
+        setUltronActive(COMPARISON_STILL_FRAME >= ULTRON_START_FRAME);
       }
     };
     sync();
@@ -99,7 +99,7 @@ export function MetabolicVsAiSection({ signedIn: _signedIn = false }: { signedIn
     if (!mounted) return;
     const player = activePlayer();
     if (!player) return;
-    const onFrame = (e: { detail: { frame: number } }) => setCurrentFrame(e.detail.frame);
+    const onFrame = (e: { detail: { frame: number } }) => setUltronActive(e.detail.frame >= ULTRON_START_FRAME);
     player.addEventListener("frameupdate", onFrame);
     return () => {
       player.removeEventListener("frameupdate", onFrame);
@@ -107,7 +107,6 @@ export function MetabolicVsAiSection({ signedIn: _signedIn = false }: { signedIn
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mounted, comparison, isMobile]);
 
-  const ultronActive = currentFrame >= ULTRON_START_FRAME;
 
   return (
     <section className={`${home.section} ${styles.section}`} aria-labelledby="metabolic-vs-ai-title">

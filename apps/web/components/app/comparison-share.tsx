@@ -6,25 +6,44 @@ import type { PriceRow } from "@railor/core";
 import { comparisonGap, priceLabel, type QuoteInput } from "../../lib/provider-quote";
 import { formatCurrencyMoney } from "../../lib/format-provider-facts";
 import { formatFeeAmountCell } from "../../lib/compare-presets";
+import { providerMark } from "./provider-logo";
 import s from "./provider-workspace.module.css";
 
 type Snapshot = { input: QuoteInput; rows: PriceRow[]; checkedAt: string };
+
+function deliveryTime(row: PriceRow) {
+  return row.delivery?.trim() || row.profileAssessment?.payment?.delivery?.label?.trim() || "Confirm with provider";
+}
+
+async function loadMark(row: PriceRow) {
+  const { url } = providerMark(row.providerSlug, row.logoUrl);
+  if (!url) return null;
+  const image = new Image();
+  image.crossOrigin = "anonymous";
+  image.src = url;
+  try {
+    await image.decode();
+    return image.naturalWidth > 1 ? image : null;
+  } catch {
+    return null;
+  }
+}
 
 // Render only the quote fields shown in the preview. Never capture the workspace or user details.
 async function drawCard(canvas: HTMLCanvasElement, { input, rows, checkedAt }: Snapshot) {
   const logo = new Image();
   logo.src = "/brand/railor-r.png";
-  await Promise.all([logo.decode().catch(() => null), document.fonts.ready]);
+  const [marks] = await Promise.all([Promise.all(rows.map(loadMark)), logo.decode().catch(() => null), document.fonts.ready]);
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Image export unavailable");
   const { from, to, amount, profile } = input;
   const gap = comparisonGap(rows, to);
-  const bg = ctx.createLinearGradient(0, 0, 1200, 800);
+  const bg = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
   bg.addColorStop(0, "#161218");
   bg.addColorStop(.62, "#380c20");
   bg.addColorStop(1, "#a5351b");
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 1200, 800);
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.lineWidth = 1.4;
   for (let i = 0; i < 36; i++) {
     ctx.strokeStyle = "rgba(255,153,98,.24)";
@@ -46,19 +65,44 @@ async function drawCard(canvas: HTMLCanvasElement, { input, rows, checkedAt }: S
   text(winner ? `Higher estimated payout with ${winner.providerName}` : rows.map(row => row.providerName).join("  vs  "), 64, 357, 34);
   ctx.fillStyle = "#fffaf3";
   ctx.beginPath();
-  ctx.roundRect(60, 405, 1080, 255, 24);
+  ctx.roundRect(60, 405, 1080, 355, 24);
   ctx.fill();
   ctx.fillStyle = "#ded3cc";
-  ctx.fillRect(600, 443, 2, 178);
+  ctx.fillRect(600, 443, 2, 278);
   rows.forEach((row, i) => {
     const x = 99 + i * 540;
-    text(row.providerName, x, 468, 33, "#221a1e", 650, 454);
-    text(formatCurrencyMoney(row.recipientAmount!, to), x, 537, 57, gap?.winner === i ? "#087346" : "#221a1e", 700, 454);
-    text(row.feeAmount == null ? "Confirm fees" : "Fee  " + formatFeeAmountCell(row, from), x, 586, 28, "#403736", 500, 454);
-    text(priceLabel(row), x, 624, 24, "#716862", 500, 454);
+    const mark = marks[i];
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, 433, 54, 54, 14);
+    ctx.fillStyle = "#fff";
+    ctx.fill();
+    ctx.strokeStyle = "#e6dfd9";
+    ctx.stroke();
+    ctx.clip();
+    if (mark) {
+      const scale = 44 / Math.max(mark.naturalWidth, mark.naturalHeight);
+      const w = mark.naturalWidth * scale, h = mark.naturalHeight * scale;
+      ctx.drawImage(mark, x + (54 - w) / 2, 433 + (54 - h) / 2, w, h);
+    } else {
+      text(row.providerName.charAt(0), x + 15, 471, 31, "#63203a", 700);
+    }
+    ctx.restore();
+    text(row.providerName, x + 70, 472, 33, "#221a1e", 650, 384);
+    text(formatCurrencyMoney(row.recipientAmount!, to), x, 553, 57, gap?.winner === i ? "#087346" : "#221a1e", 700, 454);
+    text(row.feeAmount == null ? "Confirm fees" : "Fee  " + formatFeeAmountCell(row, from), x, 601, 28, "#403736", 500, 454);
+    text("Delivery", x, 646, 26, "#403736");
+    // Keep ranges and conditions such as the bank receipt cutoff together.
+    const words = deliveryTime(row).split(/\s+/);
+    let split = words.length;
+    while (split > 1 && ctx.measureText(words.slice(0, split).join(" ")).width > 336) split--;
+    if (split > 1 && split < words.length && /^(after|from|within|of|in)$/i.test(words[split - 1]!)) split--;
+    text(words.slice(0, split).join(" "), x + 118, 646, 26, "#221a1e", 600, 336);
+    if (split < words.length) text(words.slice(split).join(" "), x, 681, 24, "#403736", 500, 454);
+    text(priceLabel(row), x, 729, 24, "#716862", 500, 454);
   });
-  text(new Date(checkedAt).toISOString().slice(0,16).replace("T"," ") + " UTC   ·   Estimates may change", 64, 742, 24, "#ffe1d5", 450, 805);
-  text("railor.xyz", 971, 742, 32, undefined, 660);
+  text(new Date(checkedAt).toISOString().slice(0,16).replace("T"," ") + " UTC   ·   Estimates may change", 64, 842, 24, "#ffe1d5", 450, 805);
+  text("railor.xyz", 971, 842, 32, undefined, 660);
   return new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(), "image/png"));
 }
 
@@ -103,7 +147,7 @@ export function ComparisonShare({ input, rows, checkedAt, close }: Snapshot & { 
     onClick={e => { if (e.target === e.currentTarget) close(); }}>
     <div>
       <header><h2 id="share-title">Share comparison</h2><button aria-label="Close" onClick={close}><X size={20} /></button></header>
-      <canvas width={1200} height={800} ref={canvas} aria-label={rows.map(r => r.providerName + " " + formatCurrencyMoney(r.recipientAmount!, input.to)).join(" vs ")} />
+      <canvas width={1200} height={900} ref={canvas} aria-label={rows.map(r => r.providerName + " " + formatCurrencyMoney(r.recipientAmount!, input.to) + ", delivery " + deliveryTime(r)).join(" vs ")} />
       <footer>
         <button onClick={download} disabled={!file}><Download size={16} /> Download PNG</button>
         {typeof ClipboardItem !== "undefined" && <button onClick={copy} disabled={!file}><Copy size={16} /> Copy image</button>}

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowUpRight, Clock3, Info, Layers3, Lock, Share2 } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Check, ChevronRight, Coins, CreditCard, Globe2, Landmark, Smartphone, Clock3, Info, Layers3, Lock, Share2 } from "lucide-react";
 import { cn, currencyFlagCode } from "@railor/ui";
 import {
   GATEWAY_MARKETS,
@@ -26,6 +26,8 @@ import {
 import { GATEWAY_KYC } from "../../lib/gateway-kyc";
 import { gatewaySlug } from "../../lib/gateway-matchup";
 import type { OverviewJourney } from "../../lib/overview-journey";
+import { PayoutWave } from "../app/payout-wave";
+import { ProviderSearch, QuotePicker } from "../app/quote-picker";
 import { ProviderLogo } from "../app/provider-logo";
 import { ProviderWordmark } from "../app/provider-wordmark";
 import { useChipTooltip } from "../app/use-chip-tooltip";
@@ -105,6 +107,7 @@ export function GatewayCompare({ country }: { country?: string | null }) {
   const [paid, setPaid] = useState("USD");
   const [method, setMethod] = useState<GatewayMethod>(() => paymentMethods(marketFor(country), "USD")[0]!);
   const [amountInput, setAmountInput] = useState(() => String(amountsFor(marketFor(country), "USD")[1]));
+  const [query, setQuery] = useState("");
   const [kindFilter, setKindFilter] = useState<"all" | "gateway" | "merchant_of_record">("all");
   const [picked, setPicked] = useState<string | null>(null);
   const [tab, setTab] = useState<(typeof DETAIL_TABS)[number]>("Overview");
@@ -128,6 +131,7 @@ export function GatewayCompare({ country }: { country?: string | null }) {
   const hasBothKinds = gatewayCount > 0 && morCount > 0;
   const effectiveFilter = hasBothKinds ? kindFilter : "all";
   const visibleRows = effectiveFilter === "all" ? rows : rows.filter((row) => row.gateway.kind === effectiveFilter);
+  const filtered = visibleRows.filter(row => row.gateway.name.toLowerCase().includes(query.trim().toLowerCase()));
   const selected = visibleRows.find((row) => row.gateway.id === picked) ?? visibleRows[0] ?? rows[0]!;
   // Sorted by what arrives, so a complete first row beats even the most the others could pay.
   const best = rows[0]!.net !== null ? rows[0]! : null;
@@ -147,6 +151,14 @@ export function GatewayCompare({ country }: { country?: string | null }) {
     choose(next, keep ? paid : GATEWAY_MARKETS[next].currency);
   };
 
+  const selectGateway = (id: string) => {
+    setPicked(id);
+    const panel = document.getElementById("selected-gateway");
+    if (panel && getComputedStyle(panel).position === "static") {
+      panel.scrollIntoView({ block: "start" });
+      panel.focus({ preventScroll: true });
+    }
+  };
   const { gateway, rate, net } = selected;
   const slug = gatewaySlug(gateway.name);
   const cost = costOf(selected);
@@ -161,13 +173,19 @@ export function GatewayCompare({ country }: { country?: string | null }) {
     <div className={layout.comparisonLayout}>
       <section className="price-surface p-2.5 sm:p-4" aria-label="Price comparison">
         <div className="relative z-10 flex flex-col gap-2">
-          {methods.length > 1 ? (
-            <div className={styles.segment} role="group" aria-label="How your customers pay">
-              {methods.map((key) => (
-                <button key={key} type="button" aria-pressed={key === method} onClick={() => setMethod(key)}>{how(key)}</button>
-              ))}
-            </div>
-          ) : null}
+          <div className={cn(layout.quoteControls, styles.controls)}>
+            <QuotePicker label="How your customers pay" value={method} onChange={setMethod}
+              options={methods.map(key => ({
+                value: key, label: how(key),
+                icon: key === "bank" ? Landmark : key === "card" ? CreditCard : key === "international_card" ? Globe2 : Smartphone,
+              }))} />
+            {hasBothKinds && <QuotePicker label="Provider type" value={effectiveFilter} onChange={setKindFilter}
+              options={[
+                { value: "all", label: "All providers", icon: Layers3 },
+                { value: "gateway", label: "Gateways", icon: CreditCard },
+                { value: "merchant_of_record", label: "MoR", icon: Landmark },
+              ] as const} />}
+          </div>
 
           <div className="relative flex flex-col gap-1.5">
             <div className="rounded-2xl border border-transparent bg-[var(--color-canvas)] px-3 pt-2.5 pb-4 transition focus-within:border-[var(--color-ink)] sm:px-4 sm:pt-4 sm:pb-6">
@@ -190,9 +208,9 @@ export function GatewayCompare({ country }: { country?: string | null }) {
               </div>
             </div>
 
-            <span aria-hidden className="absolute left-1/2 top-1/2 z-10 grid size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-4 border-[var(--color-surface)] bg-[var(--color-ink)] text-[#fff]"><ArrowDown size={15} /></span>
+            <span aria-hidden className="relative z-10 mx-auto -my-[21px] grid size-9 place-items-center rounded-full border-4 border-[var(--color-surface)] bg-[var(--color-ink)] text-[#fff]"><ArrowDown size={15} /></span>
 
-            <div className="rounded-2xl border border-[var(--color-line)] bg-[var(--color-canvas)] px-3 pt-4 pb-2.5 sm:px-4 sm:pt-6 sm:pb-4">
+            <div className="rounded-2xl border border-[var(--color-line)] bg-[var(--color-canvas)] px-3 pt-5 pb-2.5 sm:px-4 sm:pt-6 sm:pb-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11.5px] font-medium text-[var(--color-muted)] sm:text-[12.5px]">{receiveLabel}</span>
                 <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--color-muted)] sm:text-[12px]">
@@ -221,56 +239,49 @@ export function GatewayCompare({ country }: { country?: string | null }) {
         </div>
       </section>
 
-      <div className={layout.providers}>
+      <div className={cn(layout.providers, layout.compactProviders)}>
         <div className={cn(layout.browserTabs, styles.listHead)}>
-          <span className={styles.listTitle}>
-            {effectiveFilter === "merchant_of_record" ? "Merchants of record" : "Gateways"}
-            <span>{visibleRows.length}</span>
-          </span>
-          {hasBothKinds ? (
-            <div className={styles.kindFilters} role="group" aria-label="Filter by provider type">
-              {([
-                ["all", `All (${rows.length})`],
-                ["gateway", `Gateways (${gatewayCount})`],
-                ["merchant_of_record", `MoR (${morCount})`],
-              ] as const).map(([value, text]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={effectiveFilter === value}
-                  onClick={() => setKindFilter(value)}
-                  className={styles.kindFilter}
-                >
-                  {text}
-                </button>
-              ))}
-            </div>
-          ) : null}
+          <span className={styles.listTitle}>Prices <span>{visibleRows.length}</span></span>
+          <span className={styles.checked}>Rates checked {checkedOn}</span>
         </div>
+        <div className={layout.searchBar}><ProviderSearch query={query} onChange={setQuery} /></div>
+        <div className={layout.phoneHead}><span>Provider</span><span>You receive</span></div>
+        {!filtered.length && <p className={layout.contextEmpty}>No matching providers.</p>}
         <ol className={layout.providerRows}>
-          {visibleRows.map((row) => {
+          {filtered.map((row) => {
             const total = costOf(row);
             const listTags = gatewayListTags(row, market, foreign);
             return (
               <li key={row.gateway.id}>
-                <button type="button" className={layout.providerRow} aria-pressed={row === selected} aria-label={`Select ${row.gateway.name}`} onClick={() => setPicked(row.gateway.id)}>
-                  <span className={styles.row}>
-                    <ProviderLogo slug={gatewaySlug(row.gateway.name)} name={row.gateway.name} size={44} />
-                    <span className={styles.rowName}>
-                      <strong>{row.gateway.name}</strong>
-                      <span>
-                        {row === best ? <em data-tone="accent">{bestLabel}</em> : null}
-                        {listTags.map((tag) => (
-                          <GatewayTagChip key={tag.label} tag={tag} size="sm" />
-                        ))}
-                        {settlementFor(row.gateway, foreign)}
+                <button type="button" className={layout.providerRow} aria-pressed={row === selected} aria-label={`Select ${row.gateway.name}`} onClick={() => selectGateway(row.gateway.id)}>
+                  <span className={layout.cardTop}>
+                    <span className={layout.cardIdentity}>
+                    <ProviderLogo slug={gatewaySlug(row.gateway.name)} name={row.gateway.name} size={48} className={layout.cardLogo} />
+                    <span className={layout.cardIdentityText}>
+                      <span className={layout.cardNameRow}><strong>{row.gateway.name}</strong>
+                        {row === best && <span className={layout.comparableBadge}>{bestLabel}</span>}
+                      </span>
+                      <span className={layout.cardSubRow}><span className={layout.fundingBadge}>{how(method)}</span></span>
+                    </span></span>
+                  </span>
+                  <span className={layout.cardBody}>
+                    <span className={layout.cardTerms}>
+                      <span className={styles.rowTags}>
+                        {listTags.map(tag => <GatewayTagChip key={tag.label} tag={tag} size="sm" />)}
                       </span>
                     </span>
-                    <span className={styles.rowValue}>
-                      <strong>{row.net === null ? (row.rate ? "—" : "Quote only") : <>{row.complete ? null : <small>up to </small>}{amountText(row.net, own)}</>}</strong>
-                      <span>{total === null ? (row.rate ? waiting ?? "" : "No published fee") : `Cost ${amountText(total, own)}${row.complete ? "" : "+"}`}</span>
+                    <span className={layout.cardPayout}>
+                      <span className={styles.rowPayout}>You receive</span>
+                      <strong className={layout.cardAmount}>{row.net === null ? (row.rate ? "—" : "Quote only") : <>{row.complete ? null : <small>up to </small>}{amountText(row.net, own)}</>}</strong>
+                      <span className={layout.cardDelivery}><Clock3 size={12} />{settlementFor(row.gateway, foreign)}</span>
                     </span>
                   </span>
+                  <span className={styles.rowCost}>
+                    {total === null ? (row.rate ? waiting ?? "" : "No published fee") : `Cost ${amountText(total, own)}${row.complete ? "" : "+"}`}
+                    {!row.complete && row.net !== null && <span> · Check final rate</span>}
+                  </span>
+                  <ChevronRight size={14} className={layout.phoneArrow} />
+                  {row === selected && <span className={layout.phoneCheck}><Check size={12} /></span>}
                 </button>
               </li>
             );
@@ -281,32 +292,31 @@ export function GatewayCompare({ country }: { country?: string | null }) {
         </p>
       </div>
 
-      <aside className={layout.selectedPanel} aria-label="Selected gateway">
-        <div className={layout.quoteHero}>
+      <aside id="selected-gateway" tabIndex={-1} className={layout.selectedPanel} aria-label="Selected gateway">
+        <div className={layout.quoteHero} data-priced>
           <header className={layout.selectedIdentity}>
             <ProviderLogo slug={slug} name={gateway.name} size={42} loading="eager" />
             <div>
               <h2>{gateway.name}</h2>
-              <p>{gateway.kind === "merchant_of_record" ? "Merchant of record" : "Payment gateway"} · {label} · {how(method)}</p>
+              <p>{gateway.kind === "merchant_of_record" ? "Merchant of record" : "Payment gateway"} · {label}</p>
             </div>
             <span className={layout.quoteStatus} data-basis="published"><Layers3 size={13} aria-hidden />{rate ? "Published rate" : "Quote only"}</span>
           </header>
           <dl className={layout.selectedMetrics}>
             <div>
+              <PayoutWave />
               <dt>{receiveLabel}</dt>
               <dd>{net === null ? "—" : plainNumber(net)} <small>{own}</small></dd>
             </div>
             <div>
+              <Coins size={21} aria-hidden />
               <dt>Total cost</dt>
               <dd>{costText ?? (rate ? "—" : "Not published")}</dd>
             </div>
             <div>
-              <dt>Money arrives</dt>
-              <dd>
-                <span className={layout.deliverySticker} data-known={settlementFor(gateway, foreign) !== "Not published" || undefined}>
-                  <Clock3 size={13} aria-hidden />{settlementFor(gateway, foreign)}
-                </span>
-              </dd>
+              <Clock3 size={21} aria-hidden />
+              <dt>Settlement</dt>
+              <dd>{settlementFor(gateway, foreign)}</dd>
             </div>
           </dl>
           <div className={layout.selectedActions}>
@@ -320,7 +330,6 @@ export function GatewayCompare({ country }: { country?: string | null }) {
             <GatewayTagChip key={tag.label} tag={tag} size="md" />
           ))}
           {gateway.taxPct ? <span>{gateway.taxName} added to the fee</span> : null}
-          {kyc?.review && !(foreign && gateway.id === "cashfree") ? <span>{kyc.review}</span> : null}
         </div>
         {gateway.offer && !foreign ? <p className={layout.warning}><Info size={14} aria-hidden />{gateway.offer}</p> : null}
         {conversionNote(selected, paid, own, amount) ? <p className={layout.warning}><Info size={14} aria-hidden />{conversionNote(selected, paid, own, amount)}</p> : null}
@@ -337,7 +346,7 @@ export function GatewayCompare({ country }: { country?: string | null }) {
         <div className={layout.detailContent} role="tabpanel">
           {tab === "Overview" ? (
             <CostBreakdown
-              gatewayFees={<FeeLines quote={selected} paid={paid} own={own} amount={amount} />}
+              gateway
               amount={amount}
               from={paid}
               to={own}
@@ -345,14 +354,12 @@ export function GatewayCompare({ country }: { country?: string | null }) {
               rate={net !== null && amount > 0 ? net / amount : null}
               midRate={midRate || null}
               complete={selected.complete}
-              receiveLabel={receiveLabel}
-              providerSlug={slug}
-              providerName={gateway.name}
               journey={journeyFor(selected, paid, own, how(method), settlementFor(gateway, foreign))}
             />
           ) : tab === "KYC" ? (
             kyc ? (
               <>
+                {kyc.review && !(foreign && gateway.id === "cashfree") && <p className={styles.review}>{kyc.review}</p>}
                 <ul className={styles.documents}>{kyc.documents.map((document) => <li key={document}>{document}</li>)}</ul>
                 <a className={layout.sourceLink} href={kyc.url} target="_blank" rel="noreferrer noopener">{gateway.name}&apos;s own page<ArrowUpRight size={12} aria-hidden /></a>
               </>
@@ -360,7 +367,10 @@ export function GatewayCompare({ country }: { country?: string | null }) {
               <p className={layout.contextEmpty}>Railor has not read {gateway.name}&apos;s sign-up page yet. Ask them which documents they need.</p>
             )
           ) : (
-            <RateSheet quote={selected} paid={paid} own={own} />
+            <>
+              <FeeLines quote={selected} paid={paid} own={own} amount={amount} />
+              <RateSheet quote={selected} paid={paid} own={own} />
+            </>
           )}
         </div>
       </aside>
@@ -394,7 +404,6 @@ function FeeLines({ quote, paid, own, amount }: { quote: PaymentQuote; paid: str
         {conversion?.kind === "customer" ? <div><dt>Exchange margin</dt><dd>None to you</dd></div> : null}
         {payoutCost ? <div><dt>Payout fee · {gateway.abroad?.payoutPct}%</dt><dd>{less(payoutCost)}</dd></div> : null}
         {paid !== own && gateway.abroad?.payoutFeeLabel ? <div><dt>Payout / wire fee</dt><dd>{gateway.abroad.payoutFeeLabel}</dd></div> : null}
-        <div><dt>{quote.complete ? "You receive" : "You receive, at most"}</dt><dd>{amountText(net, own)}</dd></div>
       </dl>
     </section>
   );

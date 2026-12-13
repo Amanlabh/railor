@@ -20,6 +20,7 @@ export interface RecentPayment {
 
 export interface TimelineItem {
   id: string;
+  payout?: { value: number; currency: string };
   kind: "check" | "visit" | "payment" | "action";
   title: string;
   detail: string | null;
@@ -137,6 +138,7 @@ export async function loadDashboard(organizationId: string, now = new Date()): P
         id: event.id, kind: "check" as const, at: event.createdAt, href: `/app/prices?from=${data.from}&to=${data.to}&amount=${data.amount}`,
         title: `Compared ${money(data.amount, data.from)} → ${data.to}`,
         detail: data.best !== null && data.bestProvider ? `Best: ${data.bestProvider}, ${money(data.best, data.to)} · ${optLabel}` : `${optLabel} priced`,
+        payout: data.best != null && /^[A-Z]{3}$/.test(data.to) ? { value: data.best, currency: data.to } : undefined,
         providerSlug: providerSlugFromName(data.bestProvider),
         providerName: data.bestProvider ?? null,
       };

@@ -28,6 +28,8 @@ export interface EngineRoute { key: string; origin: string; destination: string;
 export interface EngineState {
   routes: readonly EngineRoute[];
   activeKey: string | null;
+  /** Draw a featured connection without locking the orbit camera. */
+  featuredKey?: string;
   origin: string | null;
   destination: string | null;
   focus: string | null;
@@ -65,9 +67,9 @@ export interface GlobePin {
 /* ───────────────────────────────── palette ───────────────────────────────── */
 
 const COLOR = {
-  hub: 0x9ba4b2,
-  origin: 0xe86b35,
-  destination: 0x22a673,
+  hub: 0xffb980,
+  origin: 0xff702e,
+  destination: 0xffb272,
   hover: 0xe5e7eb,
   priced: [0xd95f2b, 0xf2a57c] as const,
   mapped: [0x5b6778, 0x9aa6b8] as const,
@@ -119,28 +121,28 @@ const GLOBE_FRAG = /* glsl */ `
     float covered = valid * texture2D(uCoverage, vec2((id + 0.5) / 256.0, 0.5)).r;
 
     vec3 col = base;
-    col = mix(col, vec3(0.22, 0.25, 0.30), covered * 0.42);
+    col = mix(col, vec3(0.22, 0.25, 0.30), covered * 0.16);
     float o = max(isId(id, uOrigin, valid), isId(id, uFocus, valid));
     float d = isId(id, uDest, valid);
     float h = isId(id, uHover, valid);
-    col = mix(col, vec3(0.86, 0.39, 0.19), o * 0.52);
-    col = mix(col, vec3(0.15, 0.63, 0.45), d * 0.48);
+    col = mix(col, vec3(0.86, 0.39, 0.19), o * 0.24);
+    col = mix(col, vec3(0.88, 0.55, 0.28), d * 0.25);
     col = mix(col, vec3(0.76, 0.79, 0.84), h * 0.24);
 
     vec3 n = normalize(vNormalV);
     vec3 v = normalize(vViewDir);
     float ndv = clamp(dot(n, v), 0.0, 1.0);
-    vec3 L = normalize(vec3(-0.48, 0.52, 0.72));
-    float diff = clamp(dot(n, L), 0.0, 1.0);
-    float light = 0.52 + 0.62 * diff;
-
-    float fres = pow(1.0 - ndv, 4.0);
-    vec3 rim = vec3(0.56, 0.60, 0.66) * fres * 0.28;
-
-    vec3 H = normalize(L + v);
-    float spec = pow(clamp(dot(n, H), 0.0, 1.0), 64.0) * (1.0 - valid) * 0.12;
-
-    gl_FragColor = vec4(col * light + rim + vec3(0.82, 0.84, 0.88) * spec, 1.0);
+    // A low copper key light grazes the upper left horizon, fixed in camera space.
+    vec3 key = normalize(vec3(-0.65, 0.76, 0.06));
+    float light = max(0.0, dot(n, key));
+    float edge = 1.0 - ndv;
+    float sunset = pow(light, 7.0);
+    vec3 copper = vec3(1.0, 0.52, 0.29);
+    vec3 rim = vec3(0.18, 0.21, 0.26) * pow(edge, 5.0);
+    rim += copper * sunset * (0.21 + 1.35 * pow(edge, 9.0));
+    rim += vec3(0.92, 0.56, 0.33) * pow(edge, 16.0) * light;
+    col *= 0.69 + 0.40 * ndv + light * 0.38;
+    gl_FragColor = vec4(col + rim, 1.0);
   }
 `;
 
@@ -157,8 +159,10 @@ const ATMOSPHERE_FRAG = /* glsl */ `
   uniform float uPower;
   uniform float uStrength;
   void main() {
-    float i = pow(clamp(0.66 - dot(vN, vec3(0.0, 0.0, 1.0)), 0.0, 1.0), uPower);
-    gl_FragColor = vec4(uColor, clamp(i * uStrength, 0.0, 0.35));
+    vec3 normal = normalize(vN);
+    float light = max(0.0, dot(normal, vec3(-0.65, 0.76, 0.0)));
+    float edge = pow(clamp(0.72 - normal.z, 0.0, 1.0), uPower);
+    gl_FragColor = vec4(uColor, pow(light, 6.0) * edge * uStrength);
   }
 `;
 
@@ -208,8 +212,8 @@ const FLOW_FRAG = /* glsl */ `
   void main() {
     float d = length(gl_PointCoord - 0.5) * 2.0;
     if (d > 1.0) discard;
-    float a = 1.0 - smoothstep(0.25, 0.95, d);
-    gl_FragColor = vec4(mix(vColor, vec3(1.0), 0.35 * a), a * 0.92);
+    float a = 1.0 - smoothstep(0.08, 0.92, d);
+    gl_FragColor = vec4(mix(vColor, vec3(1.0), 0.8 * a), a);
   }
 `;
 
@@ -387,7 +391,7 @@ export class GlobeEngine {
     this.controls.addEventListener("start", () => { this.fly = null; this.lastInteraction = performance.now(); canvas.style.cursor = "grabbing"; });
     this.controls.addEventListener("end", () => { this.lastInteraction = performance.now(); canvas.style.cursor = this.hoveredCode || this.hoveredRoute ? "pointer" : "grab"; });
 
-    const home = this.homeView();
+    const home = this.home;
     this.camera.position.set(...latLngToVector(home.target, home.distance));
     this.camera.lookAt(0, 0, 0);
 
@@ -479,7 +483,7 @@ export class GlobeEngine {
     const shellMaterial = new THREE.ShaderMaterial({
       vertexShader: ATMOSPHERE_VERT,
       fragmentShader: ATMOSPHERE_FRAG,
-      uniforms: { uColor: { value: new THREE.Color(0x647082) }, uPower: { value: 4.8 }, uStrength: { value: 0.45 } },
+      uniforms: { uColor: { value: new THREE.Color(0xff894b) }, uPower: { value: 9.0 }, uStrength: { value: 0.68 } },
       side: THREE.BackSide,
       blending: THREE.NormalBlending,
       transparent: true,
@@ -582,9 +586,9 @@ export class GlobeEngine {
 
     const ocean = ctx.createLinearGradient(0, 0, 0, BASE_H);
     ocean.addColorStop(0, "#0b0d11");
-    ocean.addColorStop(0.28, "#0f1218");
-    ocean.addColorStop(0.5, "#12161d");
-    ocean.addColorStop(0.72, "#0f1218");
+    ocean.addColorStop(0.28, "#090b10");
+    ocean.addColorStop(0.5, "#0a0c11");
+    ocean.addColorStop(0.72, "#090b10");
     ocean.addColorStop(1, "#0b0d11");
     ctx.fillStyle = ocean;
     ctx.fillRect(0, 0, BASE_W, BASE_H);
@@ -594,19 +598,25 @@ export class GlobeEngine {
     ctx.stroke(graticule);
 
     const land = ctx.createLinearGradient(0, 0, 0, BASE_H);
-    land.addColorStop(0, "#1a1e26");
-    land.addColorStop(0.5, "#222731");
-    land.addColorStop(1, "#1a1e26");
+    land.addColorStop(0, "#171b23");
+    land.addColorStop(0.5, "#191e25");
+    land.addColorStop(1, "#171b23");
 
     const dots = document.createElement("canvas");
-    dots.width = 8;
-    dots.height = 8;
+    // Bake fine, repeatable stippling into the land texture. No per-frame noise.
+    dots.width = dots.height = 128;
     const dotContext = dots.getContext("2d");
     if (dotContext) {
-      dotContext.fillStyle = "rgba(255, 255, 255, 0.11)";
-      dotContext.beginPath();
-      dotContext.arc(4, 4, 0.72, 0, Math.PI * 2);
-      dotContext.fill();
+      for (let y = 2; y < 128; y += 4) {
+        for (let x = 2; x < 128; x += 4) {
+          const seed = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+          const k = seed - Math.floor(seed);
+          dotContext.fillStyle = `rgba(211,225,240,${0.13 + k * 0.35})`;
+          dotContext.beginPath();
+          dotContext.arc(x + 1.6 * k, y + Math.sin(seed) * 0.75, 0.45 + 0.38 * k, 0, Math.PI * 2);
+          dotContext.fill();
+        }
+      }
     }
     const pattern = ctx.createPattern(dots, "repeat");
 
@@ -619,8 +629,8 @@ export class GlobeEngine {
       }
     }
     ctx.lineJoin = "round";
-    ctx.lineWidth = 1.25;
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.17)";
+    ctx.lineWidth = 1.05;
+    ctx.strokeStyle = "rgba(218, 225, 234, 0.22)";
     for (const country of this.countries) ctx.stroke(country.path);
     return canvas;
   }
@@ -662,7 +672,10 @@ export class GlobeEngine {
     if (activeKey && origin && destination) {
       const a = this.centroids[origin];
       const b = this.centroids[destination];
-      if (a && b) return viewForRoute(a, b);
+      if (a && b) {
+        const view = viewForRoute(a, b);
+        return { ...view, distance: Math.max(view.distance, this.homeView().distance) };
+      }
     }
     if (!activeKey && focus) {
       const c = this.centroids[focus];
@@ -695,7 +708,7 @@ export class GlobeEngine {
     this.globeUniforms.uFocus!.value = activeKey ? 0 : idOf(focus);
 
     this.buildHubs(origin, destination, activeKey ? null : focus);
-    this.buildArcs(routes, activeKey);
+    this.buildArcs(routes, activeKey ?? this.state.featuredKey ?? null);
     this.syncOutline("origin", origin, COLOR.origin);
     this.syncOutline("destination", destination, COLOR.destination);
     this.syncOutline("focus", activeKey ? null : focus, COLOR.origin);
@@ -714,7 +727,7 @@ export class GlobeEngine {
       const point = this.centroids[code]!;
       positions.set(latLngToVector(point, 1.006), index * 3);
       const primary = code === origin || code === destination || code === focus;
-      sizes[index] = primary ? 13 : 5.5;
+      sizes[index] = primary ? 23 : 9;
       pulses[index] = primary ? 1 : 0;
       tint.setHex(code === destination ? COLOR.destination : code === origin || code === focus ? COLOR.origin : COLOR.hub);
       colors.set([tint.r, tint.g, tint.b], index * 3);
@@ -811,7 +824,7 @@ export class GlobeEngine {
       }
     }
     if (positions.length) {
-      const dim = activeKey ? 0.24 : packed ? 0.36 : 0.72;
+      const dim = activeKey ? (packed ? 0.065 : 0.29) : packed ? 0.23 : 0.56;
       this.arcs = this.makeSegments(positions, colors, this.lineMaterial({ width: packed ? 0.9 : 1.35, opacity: dim, vertexColors: true }), 2);
     }
 
@@ -821,7 +834,7 @@ export class GlobeEngine {
         const out: number[] = [];
         const pos: number[] = [];
         const a = new THREE.Color(COLOR.origin);
-        const b = new THREE.Color(COLOR.destination);
+        const b = new THREE.Color(0xff482e);
         for (let index = 0; index < active.points.length - 1; index += 1) {
           const p = active.points[index]!;
           const q = active.points[index + 1]!;
@@ -833,8 +846,8 @@ export class GlobeEngine {
         return { pos, out };
       };
       const core = gradient();
-      this.activeHalo = this.makeSegments(core.pos, core.out, this.lineMaterial({ width: 4.5, opacity: 0.16, vertexColors: true }), 3);
-      this.activeLine = this.makeSegments(core.pos, core.out, this.lineMaterial({ width: 2.3, opacity: 0.96, vertexColors: true }), 5);
+      this.activeHalo = this.makeSegments(core.pos, core.out, this.lineMaterial({ width: 7, opacity: 0.13, vertexColors: true }), 3);
+      this.activeLine = this.makeSegments(core.pos, core.out, this.lineMaterial({ width: 2.0, opacity: 1, vertexColors: true }), 5);
     }
     this.buildFlow(activeKey, packed);
     this.syncHoverLine();
@@ -847,7 +860,7 @@ export class GlobeEngine {
     const pearl = new THREE.Color(0xf6f3ee);
     for (const [index, sample] of this.samples.entries()) {
       if (sample.key === activeKey) {
-        for (let n = 0; n < 3; n += 1) particles.push({ samples: sample.points, offset: n / 3, speed: 0.22, r: pearl.r, g: pearl.g, b: pearl.b, size: 6.5 });
+        particles.push({ samples: sample.points, offset: 0.48, speed: 0.20, r: pearl.r, g: pearl.g, b: pearl.b, size: 10 });
       } else if (!packed && !activeKey && index < 32) {
         const tint = sample.priced ? orange : slate;
         particles.push({ samples: sample.points, offset: (index * 0.37) % 1, speed: 0.09 + (index % 5) * 0.01, r: tint.r, g: tint.g, b: tint.b, size: 4.8 });
@@ -938,6 +951,8 @@ export class GlobeEngine {
     this.camera.updateMatrixWorld();
     const vector = new THREE.Vector3();
     const placed: Array<{ x: number; y: number; width: number; height: number }> = [];
+    const zoomed = this.camera.position.length() < 2.6;
+    const labelLimit = zoomed ? 11 : this.width < 510 ? 4 : 6;
     for (const pin of this.pins) {
       const [x, y, z] = latLngToVector(pin, 1.012);
       vector.set(x, y, z);
@@ -952,7 +967,8 @@ export class GlobeEngine {
       const screenX = (vector.x * 0.5 + 0.5) * this.width;
       const screenY = (-vector.y * 0.5 + 0.5) * this.height;
       // A label the edge of the map would slice becomes a dot too.
-      const crowded = screenX < pin.width / 2 || screenX > this.width - pin.width / 2
+      const crowded = placed.length >= labelLimit || screenY < 24 || screenY > this.height - 30
+        || screenX < pin.width / 2 || screenX > this.width - pin.width / 2
         || placed.some((other) => Math.abs(other.x - screenX) * 2 < other.width + pin.width && Math.abs(other.y - screenY) * 2 < other.height + pin.height);
       if (!crowded) placed.push({ x: screenX, y: screenY, width: pin.width, height: pin.height });
       // Writing unchanged styles every frame makes the browser restyle all the pins for nothing.
@@ -977,6 +993,8 @@ export class GlobeEngine {
       const facing = x * camera.x + y * camera.y + z * camera.z > 1;
       vector.set(x, y, z).project(this.camera);
       element.style.opacity = facing ? "1" : "0";
+      const side = vector.x > 0 ? "left" : "right";
+      if (element.dataset.side !== side) element.dataset.side = side;
       element.style.transform = `translate3d(${((vector.x * 0.5 + 0.5) * this.width).toFixed(1)}px, ${((-vector.y * 0.5 + 0.5) * this.height).toFixed(1)}px, 0)`;
     }
   }
@@ -1180,11 +1198,13 @@ export class GlobeEngine {
     const width = Math.max(1, Math.round(rect.width));
     const height = Math.max(1, Math.round(rect.height));
     if (width === this.width && height === this.height && this.renderer.domElement.width) return;
+    const firstSize = this.width === 1 && this.height === 1;
     this.width = width;
     this.height = height;
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    if (firstSize) this.camera.position.setLength(this.homeView().distance);
     for (const material of this.lineMaterials) material.resolution.set(width, height);
     this.dirty = true;
     this.schedule();

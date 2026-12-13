@@ -33,10 +33,10 @@ const PUBLIC_CALCULATORS = new Set(["wise", "remitly", "xoom", "aspora", "ofx", 
  * prices. Credentials are decrypted here and never leave the server.
  * `paidWork: false` (the free API check) starts no web check or calculator run.
  */
-export async function runPriceCheck(organizationId: string | null, input: PriceCheckInput, { paidWork = true }: { paidWork?: boolean } = {}) {
+export async function runPriceCheck(organizationId: string | null, input: PriceCheckInput, { paidWork = true, compact = false }: { paidWork?: boolean; compact?: boolean } = {}) {
   const options = await getIntentOptions();
   input = { ...input, destinationCountry: priceDestination(input, options.currencyByCountry) };
-  const bankEvidence = money2IndiaEvidence(input).catch(() => []);
+  const bankEvidence = compact ? [] : money2IndiaEvidence(input).catch(() => []);
   const db = await getDb();
   const rows = await db.select({ id: providers.id, slug: providers.slug, name: providers.name }).from(providers).where(inArray(providers.slug, ACCOUNT_PRICED.map((p) => p.slug)));
   const connected = new Map<string, Record<string, string>>();
@@ -114,16 +114,22 @@ export async function runPriceCheck(organizationId: string | null, input: PriceC
     const referenceRate = result.reference?.rate ?? null;
     try { after(() => warmProviderCalculators(result.input, referenceRate, present).catch(() => undefined)); } catch { /* outside a request: nothing to warm for */ }
   }
-  const coverage = providerMarketCoverage(input);
-  const captured = coverage.providers.length ? await db.select({
-    providerSlug: providers.slug, summary: fees.summary, product: fees.product,
-    destinationCurrency: fees.destinationCurrency, sourceUrl: evidence.sourceUrl,
-    observedAt: fees.lastVerifiedAt,
-  }).from(fees).innerJoin(providers, eq(providers.id, fees.providerId))
-    .leftJoin(evidence, eq(evidence.id, fees.evidenceId))
-    .where(and(eq(providers.isDemo, false), inArray(providers.slug, coverage.providers.map(provider => provider.providerSlug)))) : [];
-  result.marketCoverage = attachMarketPricingEvidence(coverage, input.destinationCurrency, result.rows, result.unavailable,
-    [...await bankEvidence, ...captured.map(fee => ({ ...fee, observedAt: fee.observedAt?.toISOString() ?? null }))]);
+  // The small calculators only show ranked rows. The full comparison keeps its evidence and survey.
+  if (compact) {
+    delete result.historicalPricing;
+    delete result.marketCoverage;
+  } else {
+    const coverage = providerMarketCoverage(input);
+    const captured = coverage.providers.length ? await db.select({
+      providerSlug: providers.slug, summary: fees.summary, product: fees.product,
+      destinationCurrency: fees.destinationCurrency, sourceUrl: evidence.sourceUrl,
+      observedAt: fees.lastVerifiedAt,
+    }).from(fees).innerJoin(providers, eq(providers.id, fees.providerId))
+      .leftJoin(evidence, eq(evidence.id, fees.evidenceId))
+      .where(and(eq(providers.isDemo, false), inArray(providers.slug, coverage.providers.map(provider => provider.providerSlug)))) : [];
+    result.marketCoverage = attachMarketPricingEvidence(coverage, input.destinationCurrency, result.rows, result.unavailable,
+      [...await bankEvidence, ...captured.map(fee => ({ ...fee, observedAt: fee.observedAt?.toISOString() ?? null }))]);
+  }
   const promotions = await promotionsFor({ from: result.input.sourceCurrency, to: result.input.destinationCurrency, profile: input.context?.profile });
   // Keep today's public quotes for the history chart, after the response is on its way.
   const recordable = [...result.rows];
@@ -150,14 +156,14 @@ const STABLECOINS = new Set(["USDC", "USDT", "EURC", "PYUSD", "DAI", "USDP", "FD
  * from the URL (or a sensible default for the workspace's country), and a
  * server-side first quote so the card never opens empty.
  */
-export async function loadPricePage(params: Record<string, string | undefined>, organizationId: string | null, entityCountry?: string | null, profile: CustomerContext["profile"] = "business") {
+export async function loadPricePage(params: Record<string, string | undefined>, organizationId: string | null, entityCountry?: string | null, profile: CustomerContext["profile"] = "business", options: { compact?: boolean } = {}) {
   const { currencies, from, to, amount, market, context, destinationCountry } = await resolvePriceInput(params, entityCountry, profile);
   let result: Awaited<ReturnType<typeof runPriceCheck>> | null = null;
   let error: string | undefined;
   if (from === to) error = "Pick two different currencies.";
   else if (context.direction !== "receive" || context.paymentMethod !== "card") {
     try {
-      result = await runPriceCheck(organizationId, { sourceCurrency: from, destinationCurrency: to, destinationCountry, amount, includeMarket: market, context });
+      result = await runPriceCheck(organizationId, { sourceCurrency: from, destinationCurrency: to, destinationCountry, amount, includeMarket: market, context }, options);
     } catch (e) {
       error = "Price comparison is temporarily unavailable. Please try again shortly.";
     }

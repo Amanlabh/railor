@@ -5,7 +5,8 @@ import { useRecordResult } from "./result-history";
 
 import Link from "next/link";
 import { contextForDirection, contextForPair, countryCurrency, CURRENCY_HOME_COUNTRY, defaultAmountForCurrency, pairForSender, presetsForCurrency } from "../../lib/price-destination";
-import { ArrowDownToLine, ArrowUpFromLine, Building2, Laptop, SlidersHorizontal, UserRound, Check } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, SlidersHorizontal } from "lucide-react";
+import { profiles, QuotePicker } from "./quote-picker";
 
 import { PairActions, SavedPairsStrip, TransferBookmarkButton } from "../price/pair-actions";
 import { RelatedGuides } from "../marketing/guides/related-guides";
@@ -13,7 +14,7 @@ import type { Plan } from "../../lib/plans";
 import { savedProviderSlug } from "../../lib/saved-transfer";
 import { goHref } from "../../lib/provider-go";
 import type { SavedPair } from "../../lib/saved-pairs";
-import { useId, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowDownUp, ArrowLeftRight, ArrowUpRight, ChevronDown, Info, LoaderCircle, LockKeyhole, RefreshCw, Search, ShieldCheck, TriangleAlert } from "lucide-react";
 import type { CustomerContext, PriceBasis, PriceCheckResult, PriceRow, RowWebCheck } from "@railor/core";
@@ -897,61 +898,7 @@ function QuoteRow({ row, best, selected, flash, onPick, mode, connected }: { row
   );
 }
 
-const profiles = [
-  { value: "personal", label: "Personal", icon: UserRound },
-  { value: "freelancer", label: "Freelancer", icon: Laptop },
-  { value: "business", label: "Business", icon: Building2 },
-] as const;
 const directions = [
   { value: "receive", label: "Getting paid", icon: ArrowDownToLine },
   { value: "send", label: "Paying abroad", icon: ArrowUpFromLine },
 ] as const;
-
-function QuotePicker<T extends string>({ label, options, value, onChange }: {
-  label: string; options: readonly { value: T; label: string; icon: typeof Laptop }[];
-  value: T; onChange: (value: T) => void;
-}) {
-  const id = useId();
-  const container = useRef<HTMLDivElement>(null);
-  const [cursor, setCursor] = useState<number | null>(null);
-  const selected = Math.max(0, options.findIndex(item => item.value === value));
-  const current = options[selected]!;
-  const open = cursor !== null;
-  useEffect(() => {
-    if (!open) return;
-    function outside(e: PointerEvent) {
-      if (!container.current?.contains(e.target as Node)) setCursor(null);
-    }
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
-  }, [open]);
-  function pick(index: number) {
-    setCursor(null);
-    onChange(options[index]!.value);
-  }
-  return <div className={styles.quotePicker} ref={container}>
-    <button type="button" role="combobox" aria-label={label} aria-expanded={open} aria-controls={open ? id : undefined}
-      aria-activedescendant={open ? id + cursor : undefined} onBlur={() => setCursor(null)}
-      onClick={() => setCursor(open ? null : selected)}
-      onKeyDown={e => {
-        if (e.key === "Escape") { setCursor(null); return; }
-        if (e.key === "Tab") return;
-        if (e.key === "ArrowDown") setCursor(open ? (cursor + 1) % options.length : selected);
-        else if (e.key === "ArrowUp") setCursor(open ? (cursor + options.length - 1) % options.length : selected);
-        else if (e.key === "Home") setCursor(0);
-        else if (e.key === "End") setCursor(options.length - 1);
-        else if (open && (e.key === "Enter" || e.key === " ")) pick(cursor);
-        else return;
-        e.preventDefault();
-      }}>
-      <current.icon aria-hidden />{current.label}<ChevronDown aria-hidden />
-    </button>
-    {open && <ul id={id} role="listbox" aria-label={label}>
-      {options.map(({ value: key, label: name, icon: Icon }, index) =>
-        <li key={key} id={id + index} role="option" aria-selected={value === key} data-active={index === cursor}
-          onMouseDown={e => e.preventDefault()} onMouseEnter={() => setCursor(index)} onClick={() => pick(index)}>
-          <Icon aria-hidden />{name}{value === key && <Check aria-hidden />}
-        </li>)}
-    </ul>}
-  </div>;
-}

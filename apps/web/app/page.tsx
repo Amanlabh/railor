@@ -15,10 +15,8 @@ import { MetabolicVsAiSection } from "../components/marketing/home/metabolic-vs-
 import { MathsSection } from "../components/marketing/home/maths-section";
 import { CollageSection } from "../components/marketing/home/collage";
 import { HomeScrollMotion } from "../components/marketing/home/scroll-motion";
-import { SmoothScroll } from "../components/marketing/motion/smooth-scroll";
 import { MobileCompareBar } from "../components/marketing/home/mobile-compare-bar";
 import homeStyles from "../components/marketing/home/home.module.css";
-import { BusinessTeaser } from "../components/marketing/home/business-teaser";
 import { TestimonialsSection } from "../components/marketing/home/testimonials";
 import { SignupCreditBar } from "../components/marketing/home/signup-credit-bar";
 import { GuidesSection } from "../components/marketing/guides/home-guides";
@@ -41,17 +39,14 @@ const PROFILES = new Set(["personal", "freelancer", "business"]);
 async function HeroQuote({ params }: { params: Record<string, string | undefined> }) {
   const profile = PROFILES.has(params.profile ?? "") ? (params.profile as "personal" | "freelancer" | "business") : "personal";
   const detectedCountry = await detectRequestCountry();
-  const page = await loadPricePage({ from: params.from, to: params.to, amount: params.amount ?? "1000" }, null, detectedCountry, profile);
-  // The hero calculator never reads market coverage or the historical survey, which together were about
-  // half a megabyte of the page. They load on /prices, where they are used.
-  const { marketCoverage: _coverage, historicalPricing: _history, ...result } = page.result ?? {};
+  const page = await loadPricePage({ from: params.from, to: params.to, amount: params.amount ?? "1000" }, null, detectedCountry, profile, { compact: true });
   return (
     <QuickQuote
       variant="hero"
       compareBase="/app/prices"
       currencies={page.currencies}
       initial={{ from: page.initial.from, to: page.initial.to, amount: page.initial.amount, context: page.initial.context }}
-      initialResult={page.result ? (result as typeof page.result) : null}
+      initialResult={page.result}
       initialError={page.error}
     />
   );
@@ -68,7 +63,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <SignupCreditBar signedIn={Boolean(session)} />
       <MarketingNav overHero belowBar signedIn={Boolean(session)} guideCountries={destinations.popular} />
       <main id="main" className={homeStyles.motionPage} data-curtain>
-        <SmoothScroll />
         <HomeScrollMotion />
         <HomeHero
           providerCount={trackedProviders}
@@ -89,7 +83,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <WhyRailor signedIn={Boolean(session)} />
         <MathsSection benchmarks={remittanceCostBenchmarks()} />
         <RouteMapSection />
-        <BusinessTeaser />
         <TestimonialsSection />
         <DevelopersSection />
         <FaqSection />

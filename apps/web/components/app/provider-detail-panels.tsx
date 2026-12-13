@@ -4,7 +4,7 @@ import { currencyFlagCode, Flag } from "@railor/ui";
 import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import {
-  Plane, ArrowRightLeft, Clock3, FileBadge, Globe2, Landmark, Percent,
+  Plane, Clock3, FileBadge, Globe2, Landmark, Percent,
   ShieldCheck, Target, TrendingUp, TriangleAlert, Wallet, Tag, RefreshCw,
 } from "lucide-react";
 import type { PriceRow } from "@railor/core";
@@ -23,10 +23,10 @@ import { isUnquotedFxSpread } from "../../lib/fee-level";
 import { benchmarkPayoutDifference } from "../../lib/price-cost";
 import { localReceiveRail } from "../../lib/how-to-receive";
 import { shortApproxDelivery } from "../../lib/price-display";
-import { deliveryMinutes, isPartialPublishedReference } from "../../lib/price-sort";
+import { isPartialPublishedReference } from "../../lib/price-sort";
 import { isPlaceholder, providerFacts } from "../../lib/provider-facts";
 import { VerificationDocuments, documentGroups } from "./verification-documents";
-import { Explanation, PayoutBanner, SummaryBanner, TransferLimits } from "../price/provider-summary";
+import { Explanation, SummaryBanner, TransferLimits } from "../price/provider-summary";
 import ui from "../price/provider-summary.module.css";
 import styles from "./price-check.module.css";
 
@@ -84,14 +84,14 @@ export function KycGuide({ assessment, provider }: { assessment: Assessment; pro
     <div className={ui.wrap}>
       <h2>{business ? "Business" : "Identity"} verification
         <Explanation label="About verification">
-          {kyc?.scope} {time?.detail} {sender && "Your sender verifies. The recipient shares their bank or wallet details."}
+          {kyc?.scope} {time?.detail}
         </Explanation>
       </h2>
-      {time && approvalDigits && (
+      {time && approvalDigits ? (
         <SummaryBanner title="Typical approval" value={approvalDigits} art="verification">
           {/full PDFs/i.test(time.detail) ? `After ${provider} receives complete PDFs` : sender ? "For the sender" : "After document submission"}
         </SummaryBanner>
-      )}
+      ) : <p>{time?.label || "Ask " + provider + " for the current approval time."}</p>}
       {verifier && <div className={ui.verified}>
         <ShieldCheck size={20} />Verified by {verifier.primary}
         {!!verifier.partners.length && <Explanation label="Verification partners">{verifier.partners.join(", ")}</Explanation>}
@@ -162,9 +162,6 @@ export function FeesAndLimits({
   ].filter(Boolean).join(" · ");
   return (
     <div className={ui.wrap}>
-      <h2>Fees &amp; limits</h2>
-      {row.recipientAmount != null && <PayoutBanner fees title={row.partial || row.basis === "market_estimate" ? "Reference amount" : row.basis === "exact" ? "Recipient gets" : "Estimated payout"}
-        recipient={row.recipientAmount} from={from} to={to} amount={amount} />}
       <h2>Transfer breakdown</h2>
       <dl className={ui.breakdown}>
         <div><dt><Wallet />You send</dt><dd>{formatCurrencyMoney(amount, from)}</dd></div>
@@ -176,8 +173,7 @@ export function FeesAndLimits({
           <dd>{row.feeAmount != null ? formatCurrencyMoney(reconciles ? -row.feeAmount : row.feeAmount, feeCurrency) : row.feeBreakdown}
             {unquotedFx && " + FX spread"}</dd>
         </div>}
-        {reconciles && <div><dt><RefreshCw />Amount converted</dt><dd>{formatCurrencyMoney(net, from)}</dd></div>}
-        {row.rate != null && <div><dt><ArrowRightLeft />Exchange rate</dt><dd>1 {from} = {formatCurrencyRate(row.rate, to)}</dd></div>}
+        {reconciles && <div><dt><RefreshCw />Amount converted{row.rate != null && <Explanation label="Conversion rate">1 {from} = {formatCurrencyRate(row.rate, to)}</Explanation>}</dt><dd>{formatCurrencyMoney(net, from)}</dd></div>}
         {gap?.kind === "cost" && <div className={ui.benchmark}>
           <dt><TrendingUp />{unquotedFx || partialRef ? "Reference gap" : gap.costMinor < 0 ? "Above mid-market" : gap.costMinor ? "Below mid-market" : "At mid-market"}
             <Explanation label="Mid-market comparison">The difference between your payout and the full amount converted at the mid-market rate. This includes fees already deducted.</Explanation>
@@ -250,16 +246,6 @@ export function DeliveryAndPaperwork({
   }
 
   const timingLabel = deliveryHeadline ?? deliveryDetail ?? null;
-  const mins = deliveryMinutes(timingLabel);
-
-  const speedStatusLabel = !Number.isFinite(mins)
-    ? null
-    : mins <= 15
-      ? "Instant"
-      : mins <= 1440
-        ? "Under 24h"
-        : "Standard";
-
   const shortSpeed = deliveryHeadline ?? (deliveryDetail ? (shortApproxDelivery(deliveryDetail) || "Varies by rail") : null);
   const proofLabel = payment?.receipt?.label ?? (receiptText ? "Remittance proof" : null);
   const origin = currencyFlagCode(upperFrom);
@@ -278,7 +264,7 @@ export function DeliveryAndPaperwork({
 
   return (
     <section className={styles.settlement} aria-label="Delivery & settlement">
-      <header><h3>Delivery &amp; settlement</h3>{speedStatusLabel && <small>{speedStatusLabel}</small>}</header>
+      <header><h3>Delivery &amp; settlement</h3></header>
       {upperFrom && upperTo && (
         <div className={styles.routeMap}>
           {origin && <Flag code={origin} size={32} round />}

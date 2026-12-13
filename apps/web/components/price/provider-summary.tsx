@@ -2,8 +2,7 @@
 
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { ArrowDownToLine, ArrowRightLeft, CheckCircle2, Info, Timer, TriangleAlert } from "lucide-react";
-import { currencyFlagCode, Flag } from "@railor/ui";
-import { formatCurrencyMoney, RichFactText, type ExtractedLimitsSummary } from "../../lib/format-provider-facts";
+import { RichFactText, type ExtractedLimitsSummary } from "../../lib/format-provider-facts";
 import s from "./provider-summary.module.css";
 
 export function Explanation({ label, children }: { label: string; children: ReactNode }) {
@@ -38,18 +37,6 @@ export function SummaryBanner({ title, value, art, children }: {
       </div>
       {art && <img alt="" src={`/images/provider-details/${art}.webp`} width="540" height="360" />}
     </div>
-  );
-}
-
-export function PayoutBanner({ title, recipient, amount, from, to, fees, gateway }: {
-  title: string; recipient: number | null; amount: number; from: string; to: string; fees?: boolean; gateway?: boolean;
-}) {
-  const flag = currencyFlagCode(from);
-  const art = to === "INR" && (!fees || from === "USD") ? fees ? "fees" : "bank" : null;
-  return (
-    <SummaryBanner title={title} value={recipient != null ? formatCurrencyMoney(recipient, to) : "Quote needed"} art={art}>
-      {flag && <Flag code={flag} size={17} round />} {gateway ? "Customer pays" : "You send"} {formatCurrencyMoney(amount, from)}
-    </SummaryBanner>
   );
 }
 

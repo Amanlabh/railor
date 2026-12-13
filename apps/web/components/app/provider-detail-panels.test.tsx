@@ -199,8 +199,8 @@ describe("the fees and delivery tabs", () => {
     const shown = fees();
     expect(shown).toContain("Transfer fee");
     expect(shown).toContain("$9.87");
-    expect(shown).toContain("1 USD = €0.911452");
-    expect(shown).toContain("€902.46");
+    expect(shown).not.toContain("Estimated payout");
+    expect(shown).not.toContain("€902.46");
     expect(shown).toContain("Bank transfer");
     expect(shown).toContain("Sender");
     expect(shown).not.toContain("How the provider charges");
@@ -319,7 +319,8 @@ describe("the fees and delivery tabs", () => {
       />,
     ));
     expect(dashx).toContain("Delivery speed");
-    expect(dashx).toContain("Under 24h");
+    expect(dashx).not.toContain("Under 24h");
+    expect(dashx).toContain("Within 24h after partner receipt");
     expect(dashx).toContain("INR bank");
     expect(dashx).toContain("IMPS, NEFT, or RTGS");
     expect(dashx).toContain("Free eFIRA");

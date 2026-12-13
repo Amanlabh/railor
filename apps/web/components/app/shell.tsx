@@ -8,7 +8,7 @@ import { motion, useReducedMotion } from "motion/react";
 import {
   ArrowLeftRight,
   ArrowUpRight,
-  ChevronsLeft,
+  Bell, ChevronDown, ChevronsLeft,
   ChevronsRight,
   LogIn,
   Menu,
@@ -23,6 +23,8 @@ import { workspaceArea } from "../../lib/workspace-navigation";
 import { isCompanyPath } from "../../lib/workspace-profile";
 import { UserAvatar } from "./user-avatar";
 import { GuestGate, signUpHref, type GateTarget } from "./guest-gate";
+import { HomeDock } from "./dashboard/mobile-home";
+import homeStyles from "./dashboard/mobile-home.module.css";
 import { MobileGlassNav } from "./mobile-glass-nav";
 import { NavGlyph, type NavIconKey } from "./nav-icons";
 import mobileStyles from "./mobile-navigation.module.css";
@@ -296,7 +298,7 @@ export function AppShell({
   const settingsActive = area === "Settings" && !walletActive && !planActive;
 
   return (
-    <div className={cn("workspace-frame flex min-h-dvh bg-[var(--color-canvas)]", mobileStyles.frame)} style={{ ...(keyboard.open ? { "--workspace-mobile-nav-height": "0px", "--workspace-viewport-height": `${keyboard.height}px` } : {}) } as CSSProperties}>
+    <div className={cn("workspace-frame flex min-h-dvh bg-[var(--color-canvas)]", mobileStyles.frame, pathname === "/app" && homeStyles.frame)} style={{ ...(keyboard.open ? { "--workspace-mobile-nav-height": "0px", "--workspace-viewport-height": `${keyboard.height}px` } : {}) } as CSSProperties}>
       {mobileOpen ? (
         <button
           type="button"
@@ -476,6 +478,13 @@ export function AppShell({
             </Link>
           </div>
         ) : null}
+        {pathname === "/app" && <div className={homeStyles.top}>
+          <button type="button" onClick={() => setMobileOpen(true)} aria-label="Open menu" aria-expanded={mobileOpen} aria-controls="workspace-navigation">
+            <RailorLogo tone="light" height={31} /><ChevronDown size={17} />
+          </button>
+          <Link href="/app/changes" aria-label="Provider changes"><Bell size={22} /></Link>
+          <Link href="/app/settings" aria-label="Account settings"><UserAvatar src={userAvatar} name={userName} email={userEmail} size={36} /></Link>
+        </div>}
         <header className="workspace-topbar sticky top-0 z-30 flex min-h-[72px] items-center gap-2 border-b border-[var(--color-line)] bg-[var(--color-paper)]/95 px-3 py-3 backdrop-blur sm:gap-3 sm:px-7">
           <button
             type="button"
@@ -536,7 +545,7 @@ export function AppShell({
           </div>
         </main>
       </div>
-      <MobileGlassNav
+      {pathname === "/app" ? <HomeDock hidden={mobileOpen || keyboard.open} /> : <MobileGlassNav
         pathname={pathname}
         area={area}
         mobileOpen={mobileOpen}
@@ -544,7 +553,7 @@ export function AppShell({
         lock={lock}
         onAskToSignIn={askToSignIn}
         onOpenMore={() => setMobileOpen(true)}
-      />
+      />}
       <GuestGate target={gate} onClose={() => setGate(null)} />
     </div>
   );

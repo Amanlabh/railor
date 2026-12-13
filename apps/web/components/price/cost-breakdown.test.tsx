@@ -5,6 +5,7 @@ import { buildOverviewJourney, isCryptoProvider } from "../../lib/overview-journ
 import { extractTransferLimits } from "../../lib/format-provider-facts";
 import { providerFacts } from "../../lib/provider-facts";
 import { costPosition, CostBreakdown } from "./cost-breakdown";
+import { TransferLimits } from "./provider-summary";
 import { PricingMethodologyCard } from "./pricing-methodology-card";
 
 const text = (markup: string) =>
@@ -28,7 +29,7 @@ const makeRow = (over: Partial<PriceRow> = {}): PriceRow =>
   }) as unknown as PriceRow;
 
 describe("revamped Overview tab (CostBreakdown + buildOverviewJourney)", () => {
-  it("renders payout summary, linear cost indicator, min/max limits, and 3-step guide without fees breakdown", () => {
+  it("shows the route and mid-market comparison without repeating the payout or transfer limits", () => {
     const row = makeRow();
     const journey = buildOverviewJourney({ row, from: "USD", to: "INR", receiving: true });
 
@@ -41,42 +42,24 @@ describe("revamped Overview tab (CostBreakdown + buildOverviewJourney)", () => {
         rate={92.9882}
         midRate={92.9882}
         complete
-        receiveLabel="Estimated payout"
-        providerSlug="dashx"
-        providerName="DashX"
-        limitsSummary={{
-          min: { amount: 10, currency: "USD", formatted: "$10" },
-          max: { amount: 500000, currency: "USD", formatted: "$500,000", qualifier: "per transfer" },
-          chips: [],
-          status: "within",
-          bullets: [],
-        }}
         journey={journey}
       />,
     );
     const plain = text(html);
 
-    // Hero send -> receive
-    expect(plain).toContain("You send");
-    expect(plain).toContain("1,000.00");
-    expect(plain).toContain("Estimated payout");
-    expect(plain).toContain("92,662.74");
+    expect(plain).toContain("Payout destination");
+    expect(plain).toContain("Lands in your INR bank");
+    expect(plain).not.toContain("Estimated payout");
+    expect(plain).not.toContain("92,662.74");
+    expect(plain).not.toContain("Transfer limits");
 
     // Linear cost indicator
     expect(html).toContain("<svg");
     expect(plain).toContain("35 bps");
     expect(plain).toContain("0.35%");
     expect(plain).toContain("Low cost");
-    expect(plain).toContain("Total cost");
+    expect(plain).toContain("Compared with mid-market");
     expect(html).toContain("/images/provider-details/bank.webp");
-
-    // Min & Max transfer limits
-    expect(plain).toContain("Transfer limits");
-    expect(plain).toContain("Minimum");
-    expect(plain).toContain("$10");
-    expect(plain).toContain("Maximum");
-    expect(plain).toContain("$500,000");
-    expect(plain).toContain("Within limit");
 
     // 3-step send/receive guide
     expect(plain).toContain("How you get paid");
@@ -136,22 +119,7 @@ describe("revamped Overview tab (CostBreakdown + buildOverviewJourney)", () => {
   it("renders structured policy limits for DashX and clean fallback when no limits are published", () => {
     const dashxFacts = providerFacts("dashx", { from: "USD", to: "INR" });
     const dashxLimits = extractTransferLimits(dashxFacts?.limits?.lines ?? [], { from: "USD", to: "INR", amount: 1000 });
-    const dashxHtml = renderToStaticMarkup(
-      <CostBreakdown
-        amount={1000}
-        from="USD"
-        to="INR"
-        recipient={92662.74}
-        rate={92.9882}
-        midRate={92.9882}
-        complete
-        receiveLabel="Estimated payout"
-        providerSlug="dashx"
-        providerName="DashX"
-        limitsSummary={dashxLimits}
-        journey={buildOverviewJourney({ row: makeRow(), from: "USD", to: "INR", receiving: true })}
-      />,
-    );
+    const dashxHtml = renderToStaticMarkup(<TransferLimits limits={dashxLimits} fallbackProvider="DashX" />);
     const dashxPlain = text(dashxHtml);
     expect(dashxPlain).toContain("No fixed cap");
     expect(dashxPlain).toContain("RBI/FEMA & AD-I bank rules");
@@ -160,22 +128,7 @@ describe("revamped Overview tab (CostBreakdown + buildOverviewJourney)", () => {
     expect(dashxPlain).not.toContain("Not published");
     expect(dashxPlain).not.toContain("Check provider");
 
-    const zendtHtml = renderToStaticMarkup(
-      <CostBreakdown
-        amount={1000}
-        from="USD"
-        to="INR"
-        recipient={92439.57}
-        rate={92.9882}
-        midRate={92.9882}
-        complete
-        receiveLabel="Estimated payout"
-        providerSlug="zendt"
-        providerName="Zendt"
-        limitsSummary={null}
-        journey={buildOverviewJourney({ row: makeRow({ providerSlug: "zendt", providerName: "Zendt" }), from: "USD", to: "INR", receiving: true })}
-      />,
-    );
+    const zendtHtml = renderToStaticMarkup(<TransferLimits limits={null} fallbackProvider="Zendt" />);
     const zendtPlain = text(zendtHtml);
     expect(zendtPlain).toContain("Account-specific limits");
     expect(zendtPlain).toContain("Confirmed inside Zendt");
@@ -196,9 +149,6 @@ describe("revamped Overview tab (CostBreakdown + buildOverviewJourney)", () => {
         rate={0.02289}
         midRate={0.02286}
         complete={false}
-        receiveLabel="Reference amount"
-        providerSlug="remitly"
-        providerName="Remitly"
         journey={journey}
       />,
     );
@@ -216,9 +166,6 @@ describe("revamped Overview tab (CostBreakdown + buildOverviewJourney)", () => {
         rate={0.02}
         midRate={0.02286}
         complete
-        receiveLabel="Estimated payout"
-        providerSlug="bank"
-        providerName="Bank"
         journey={journey}
       />,
     );
@@ -237,9 +184,6 @@ describe("revamped Overview tab (CostBreakdown + buildOverviewJourney)", () => {
         rate={0.00475333}
         midRate={0.004791}
         complete={false}
-        receiveLabel="Reference amount"
-        providerSlug="airwallex"
-        providerName="Airwallex"
         journey={buildOverviewJourney({ row: makeRow({ providerSlug: "airwallex", providerName: "Airwallex" }), from: "JPY", to: "GBP", receiving: false })}
       />,
     );
@@ -337,9 +281,6 @@ describe("partial & unquoted-FX safeguards and SWIFT journey copy", () => {
         complete={false}
         unquotedFxSpread
         partialReference
-        receiveLabel="Reference amount"
-        providerSlug="standard-chartered"
-        providerName="Standard Chartered"
         journey={buildOverviewJourney({
           row: makeRow({ providerSlug: "standard-chartered", providerName: "Standard Chartered", side: "payer", paymentMethods: ["local_bank", "wire"] }),
           from: "INR",
@@ -386,9 +327,6 @@ describe("partial & unquoted-FX safeguards and SWIFT journey copy", () => {
         midRate={0.228518}
         complete={false}
         partialReference
-        receiveLabel="Reference amount"
-        providerSlug="extravelmoney"
-        providerName="ExTravelMoney"
         journey={journey}
       />,
     );
@@ -409,9 +347,6 @@ describe("partial & unquoted-FX safeguards and SWIFT journey copy", () => {
         midRate={0.92}
         complete={false}
         partialReference
-        receiveLabel="Reference amount"
-        providerSlug="hdfc-bank"
-        providerName="HDFC Bank"
         journey={buildOverviewJourney({ row: makeRow({ providerSlug: "hdfc-bank", providerName: "HDFC Bank", side: "payer" }), from: "USD", to: "EUR", receiving: false })}
       />,
     );
@@ -429,9 +364,6 @@ describe("partial & unquoted-FX safeguards and SWIFT journey copy", () => {
         rate={0.920002}
         midRate={0.92}
         complete={false}
-        receiveLabel="Estimated payout"
-        providerSlug="wise"
-        providerName="Wise"
         journey={buildOverviewJourney({ row: makeRow({ providerSlug: "wise", providerName: "Wise", side: "payer" }), from: "USD", to: "EUR", receiving: false })}
       />,
     );
@@ -448,9 +380,6 @@ describe("partial & unquoted-FX safeguards and SWIFT journey copy", () => {
         midRate={0.92}
         complete={false}
         partialReference
-        receiveLabel="Reference amount"
-        providerSlug="extravelmoney"
-        providerName="ExTravelMoney"
         journey={buildOverviewJourney({ row: makeRow({ providerSlug: "extravelmoney", providerName: "ExTravelMoney", side: "payer" }), from: "USD", to: "EUR", receiving: false })}
       />,
     );

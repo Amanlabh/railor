@@ -127,12 +127,12 @@
 .providerFoot p { color: var(--color-muted); font-size: 14px; }
 
 /* ── Routes map ───────────────────────────────────────────────────── */
-.mapSection { position: relative; isolation: isolate; overflow: hidden; padding: 112px 0; background: #14100d; color: var(--color-on-dark); }
+.mapSection { position: relative; isolation: isolate; overflow: hidden; padding: 32px 0; background: #09090b; color: var(--color-on-dark); }
 .mapSection > :global(div):not([aria-hidden]) { position: relative; z-index: 1; }
 .mapSection .eyebrow { color: var(--color-accent-light); }
 .mapSection .title { color: #fff; }
 .mapSection .lead { color: rgb(250 246 239 / .66); }
-.mapLink { display: inline-flex; align-items: center; gap: 5px; color: #fff; font-weight: 650; text-decoration: underline; text-underline-offset: 4px; }
+.mapLink { margin-top: 16px; font-size: 14px; display: inline-flex; align-items: center; gap: 5px; color: #fff; font-weight: 650; text-decoration: underline; text-underline-offset: 4px; }
 
 /* ── Audiences ────────────────────────────────────────────────────── */
 .audiences { display: grid; gap: 16px; }

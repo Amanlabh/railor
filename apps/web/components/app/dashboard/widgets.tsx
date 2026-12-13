@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight, ChevronRight } from "lucide-react";
 import { Freshness } from "@railor/ui";
 import type { DashboardData, RecentPayment, TimelineItem } from "../../../lib/dashboard";
-import { loadRateHistory } from "../../../lib/rate-history";
+import type { RateHistory } from "../../../lib/rate-history";
 import { providerWordmark } from "../../../lib/provider-wordmarks";
 import { isCompanyPath } from "../../../lib/workspace-profile";
 import { CountUp } from "../../marketing/home/count-up";
@@ -95,8 +95,8 @@ export function NeedsYou({ items, setup, index = 0 }: { items: NeedItem[]; setup
 }
 
 /** Mid-market rate for the route this workspace checks most, over 30 days. */
-export async function RateWidget({ from, to, index = 0 }: { from: string; to: string; index?: number }) {
-  const history = await loadRateHistory({ mode: "bank", from, to, days: 30 }).catch(() => null);
+export async function RateWidget({ from, to, rates, index = 0 }: { from: string; to: string; rates: Promise<RateHistory | null>; index?: number }) {
+  const history = await rates;
   const points = (history?.points ?? []).filter((point): point is { date: string; rate: number } => typeof point.rate === "number");
   const first = points[0]?.rate;
   const last = points[points.length - 1]?.rate;

@@ -1,38 +1,45 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { GUIDES, guideBySlug, type GuideMeta } from "../../../lib/guides/catalog";
+import { ArrowUpRight } from "lucide-react";
+import { GUIDES, guideBySlug, guideHref } from "../../../lib/guides/catalog";
 import home from "../home/home.module.css";
-import { GuideCard } from "./guide-card";
-import styles from "./guides.module.css";
+import s from "./home-guides.module.css";
 
-/**
- * The home page's guides: people search "how to send money abroad" before they
- * search for a provider, so the answers sit next to the calculator, and each
- * one ends in a live comparison. Only three sit here; the full index and the country
- * list live in the Guides menu and on /guides.
- */
-const HOME_GUIDES = [
-  "how-to-send-money-abroad",
-  "real-cost-of-sending-money",
-  "best-money-transfer-services",
-];
+const picks = [
+  ["how-to-send-money-abroad", "plane", "Getting started", "How to send money abroad, step by step"],
+  ["real-cost-of-sending-money", "fees", "Fees & FX", "The real cost of sending money"],
+  ["best-money-transfer-services", "ranking", "Best rates", "Money transfer services, ranked live"],
+  ["usd-to-inr", "fx", "Exchange rates", "Compare USD to INR payouts"],
+] as const;
 
 export function GuidesSection() {
-  const guides = HOME_GUIDES.map(guideBySlug).filter((guide): guide is GuideMeta => Boolean(guide));
   return (
     <section className={home.section} aria-labelledby="guides-title">
       <div className={home.container}>
-        <div className={home.head}>
+        <div className={s.header}>
           <div>
-            <p className={home.eyebrow}>Guides</p>
-            <h2 id="guides-title" className={home.title}>Know what it costs before you send.</h2>
+            <div className={s.brand}><span><img src="/brand/railor-r.png" width={15} height={20} alt="" loading="lazy" /></span>
+              Railor <b>Guides</b>
+            </div>
+            <h2 id="guides-title">Know what it costs before you send.</h2>
           </div>
+          <Link className={s.all} href="/guides">All {GUIDES.length} guides <ArrowUpRight size={18} aria-hidden /></Link>
         </div>
-
-        <div className={`${styles.grid} ${styles.homeGrid}`} data-rail>
-          {guides.map((guide) => <GuideCard key={guide.slug} guide={guide} />)}
+        <div className={s.features}>
+          {picks.map(([slug, art, topic, title], index) => {
+            const guide = guideBySlug(slug);
+            if (!guide) return null;
+            return <Link key={slug} href={guideHref(slug)} className={index ? s.row : s.feature} prefetch={false}>
+              <span className={s.art}>
+                <img src={`/images/guides/home-${art}.webp`} alt="" loading="lazy" decoding="async" width={index ? 580 : 832} height={index ? 324 : 466} />
+              </span>
+              <div>
+                <p className={s.meta}><strong>{topic}</strong> · {guide.minutes} min read</p>
+                <h3>{title} <ArrowUpRight aria-hidden /></h3>
+                {!index && <p className={s.summary}>Choose a provider, compare the payout and track your transfer.</p>}
+              </div>
+            </Link>;
+          })}
         </div>
-        <Link href="/guides" className={styles.moreLink}>All {GUIDES.length} guides<ArrowRight size={16} aria-hidden /></Link>
       </div>
     </section>
   );

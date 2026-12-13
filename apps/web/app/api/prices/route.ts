@@ -14,7 +14,9 @@ export const maxDuration = 180;
  * exact quotes from its own connected accounts.
  */
 export async function GET(request: Request) {
-  const input = parsePriceQuery(new URL(request.url).searchParams);
+  const query = new URL(request.url).searchParams;
+  const compact = query.get("view") === "quick";
+  const input = parsePriceQuery(query);
   if (!input) return NextResponse.json({ error: "Pick two different currencies and an amount above zero." }, { status: 400 });
   const session = await getSession();
   const org = session?.organization?.id ?? null;
@@ -23,9 +25,10 @@ export async function GET(request: Request) {
   // A visitor who isn't signed in gets a day's worth, not an unbounded stream: walking every pair and amount is how a catalogue gets copied.
   if (!org && !await consumeLimit("prices-day", requestIdentity(request), 1_200, 86_400_000)) return NextResponse.json({ error: "You've reached today's limit for visitors. Sign in to keep comparing." }, { status: 429 });
   try {
-    const result = await runPriceCheck(org, input);
+    const result = await runPriceCheck(org, input, { compact });
     // A workspace keeps a history of its own checks for its dashboard; guests are never recorded.
-    if (org) after(() => recordPriceCheck(org, session?.user.id ?? null, result).catch(() => undefined));
+    // Loading a dashboard preview or refreshing it is not a user price check.
+    if (org && (!compact || query.get("intent") === "compare")) after(() => recordPriceCheck(org, session?.user.id ?? null, result).catch(() => undefined));
     return NextResponse.json(result);
   } catch (error) {
     return NextResponse.json({ error: "Price comparison is temporarily unavailable. Please try again shortly." }, { status: 502 });

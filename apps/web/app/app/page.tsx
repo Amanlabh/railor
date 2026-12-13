@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { getDefaultActivePolicy, listPolicies } from "@railor/core";
 import { apiKeys, getDb } from "@railor/database";
 import { ChevronRight } from "lucide-react";
 import { getSession } from "../../lib/auth";
 import { getOrgAlerts } from "../../lib/org";
 import { listSavedPairsWithAlerts } from "../../lib/rate-alerts";
-import { loadPricePage } from "../../lib/pricing";
+import { resolvePriceInput } from "../../lib/pricing";
 import { onboardingPriceProfile } from "../../lib/onboarding";
 import { loadDashboard } from "../../lib/dashboard";
 import { greeting, summaryLine } from "../../lib/dashboard-metrics";
@@ -18,8 +18,10 @@ import { planName } from "../../lib/plans";
 import { hasCompanyAccess } from "../../lib/workspace-profile";
 import { SavedPairsList } from "../../components/app/saved-pairs-list";
 import { ActivityCards } from "../../components/app/activity-cards";
-import { QuickQuote, QuickQuoteSkeleton } from "../../components/price/quick-quote";
-import { HeroVideo } from "../../components/marketing/home/hero-video";
+import { DesktopQuote } from "../../components/app/dashboard/desktop-quote";
+import { loadRateHistory } from "../../lib/rate-history";
+import { cached } from "../../lib/cache";
+import { MobileHome } from "../../components/app/dashboard/mobile-home";
 import { ShareDonut } from "../../components/app/dashboard/share-donut";
 import { NeedsYou, Overview, RateWidget, RateWidgetSkeleton, RecentPayments, Timeline, Tools, providerLabel, type NeedItem } from "../../components/app/dashboard/widgets";
 import styles from "../../components/app/dashboard/dashboard.module.css";
@@ -34,20 +36,10 @@ const TIME_ZONE: Record<string, string> = {
   AU: "Australia/Sydney", CA: "America/Toronto", DE: "Europe/Berlin", FR: "Europe/Paris", NL: "Europe/Amsterdam",
 };
 
-/** The calculator streams in separately so the dashboard never waits on a provider. */
-async function HomeQuote({ organizationId, entityCountry, building }: { organizationId: string; entityCountry: string | null; building: string | null }) {
-  const page = await loadPricePage({}, organizationId, entityCountry, onboardingPriceProfile(building));
-  return (
-    <QuickQuote
-      variant="app"
-      compareBase="/app/prices"
-      entityCountry={entityCountry}
-      currencies={page.currencies}
-      initial={{ from: page.initial.from, to: page.initial.to, amount: page.initial.amount, context: page.initial.context }}
-      initialResult={page.result}
-      initialError={page.error}
-    />
-  );
+// Only the visible desktop calculator should start a provider search.
+async function HomeQuote({ entityCountry, building }: { entityCountry: string | null; building: string | null }) {
+  const { currencies, from, to, amount, context } = await resolvePriceInput({}, entityCountry, onboardingPriceProfile(building));
+  return <DesktopQuote entityCountry={entityCountry} currencies={currencies} initial={{ from, to, amount, context }} />;
 }
 
 export default async function HomePage() {
@@ -56,16 +48,21 @@ export default async function HomePage() {
   const org = session.organization;
   const db = await getDb();
   const now = new Date();
-  const [savedPairs, alerts, activePolicy, policies, usedKeys, anyKeys, data, walletCents, usage] = await Promise.all([
-    listSavedPairsWithAlerts(org.id, session.user.id).catch(() => []), getOrgAlerts(org.id, 3), getDefaultActivePolicy(org.id), listPolicies(org.id),
-    db.select({ id: apiKeys.id }).from(apiKeys).where(and(eq(apiKeys.organizationId, org.id), isNull(apiKeys.revokedAt), isNotNull(apiKeys.lastUsedAt))).limit(1),
-    db.select({ id: apiKeys.id }).from(apiKeys).where(and(eq(apiKeys.organizationId, org.id), isNull(apiKeys.revokedAt))).limit(1),
+  const business = onboardingPriceProfile(org.building) === "business";
+  const showRules = business && !COMING_SOON.rules;
+  const [savedPairs, alerts, activePolicy, policies, keys, data, walletCents, usage] = await Promise.all([
+    listSavedPairsWithAlerts(org.id, session.user.id).catch(() => []), getOrgAlerts(org.id, 3),
+    showRules ? getDefaultActivePolicy(org.id) : null,
+    showRules ? listPolicies(org.id) : [],
+    db.select({ used: sql<boolean>`bool_or(${apiKeys.lastUsedAt} is not null)` })
+      .from(apiKeys).where(and(eq(apiKeys.organizationId, org.id), isNull(apiKeys.revokedAt))),
     loadDashboard(org.id, now),
     shellWalletBalance(org.id, session.user.id).catch(() => null),
     getWorkspaceApiUsage(org.id),
   ]);
+  // bool_or is null when there are no active keys and false for unused keys.
+  const keyUsed = keys[0]?.used;
   const name = (session.user.name ?? session.user.email.split("@")[0] ?? "there").split(" ")[0];
-  const business = onboardingPriceProfile(org.building) === "business";
   const company = hasCompanyAccess(org, session.user.isAdmin);
   const savedPolicy = activePolicy?.policy ?? policies.find((policy) => policy.status === "draft" || policy.status === "active") ?? null;
   const timeZone = TIME_ZONE[org.entityCountry ?? ""] ?? "UTC";
@@ -75,8 +72,8 @@ export default async function HomePage() {
     { done: true, title: "Create your dashboard", href: "/app/settings", action: "Settings" },
     { done: Boolean(org.onboardingCompletedAt), title: "Tell us how you use Railor", href: "/welcome", action: "Answer" },
     { done: savedPairs.length > 0, title: "Save a pair you use", href: "/app/prices", action: "Save one" },
-    ...(business && !COMING_SOON.rules ? [{ done: Boolean(activePolicy), title: "Set your company rules", href: savedPolicy ? `/app/policies/${savedPolicy.id}` : "/app/policies", action: savedPolicy ? "Finish" : "Set rules" }] : []),
-    { done: usedKeys.length > 0, title: anyKeys.length ? "Make your first API request" : "Get your API key", href: "/app/developers", action: anyKeys.length ? "Try it" : "Get a key" },
+    ...(showRules ? [{ done: Boolean(activePolicy), title: "Set your company rules", href: savedPolicy ? `/app/policies/${savedPolicy.id}` : "/app/policies", action: savedPolicy ? "Finish" : "Set rules" }] : []),
+    { done: Boolean(keyUsed), title: keyUsed != null ? "Make your first API request" : "Get your API key", href: "/app/developers", action: keyUsed != null ? "Try it" : "Get a key" },
   ];
   const doneCount = steps.filter((step) => step.done).length;
 
@@ -91,9 +88,18 @@ export default async function HomePage() {
   ].slice(0, 5);
 
   const topRoute = data.topRoute ?? (savedPairs[0] ? { from: savedPairs[0].from, to: savedPairs[0].to } : { from: "USD", to: "INR" });
+  const { from, to } = topRoute;
+  const rates = cached(`rate-history:${now.toISOString().slice(0, 10)}:bank:${from}:${to}:market:fiat:30`,
+    15 * 60_000, () => loadRateHistory({ mode: "bank", from, to, days: 30 })).catch(() => null);
+  const pairs = [topRoute, ...savedPairs.map(({ from, to }) => ({ from, to })),
+    ...["USD/INR", "EUR/INR", "GBP/INR", "USD/EUR", "GBP/USD", "USD/AED"].map(key => ({ from: key.slice(0, 3), to: key.slice(4) })),
+  ].filter(({ from, to }, i, list) => /^[A-Z]{3}$/.test(from) && /^[A-Z]{3}$/.test(to) && from !== to &&
+    list.findIndex(p => p.from === from && p.to === to) === i);
   const dateLine = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone }).format(now);
 
   return (
+    <MobileHome rates={rates} company={company} pairs={pairs} data={{ checks: data.checks, extra: data.extra, daily: data.daily, timeline: data.timeline.slice(0, 4) }}
+      needs={needs} wallet={walletCents} api={usage.used + " / " + (usage.entitlement.limits.apiRequests ?? "∞")}>
     <div className={styles.home}>
       <header className={styles.head}>
         <div>
@@ -112,20 +118,15 @@ export default async function HomePage() {
         <Overview data={data} api={{ used: usage.used, limit: usage.entitlement.limits.apiRequests, plan: planName(usage.entitlement.plan) }} index={1} />
 
         <div className={`${styles.span7} ${styles.quote}`} style={{ "--i": 2 } as React.CSSProperties}>
-          <div className={styles.quoteBackdrop} aria-hidden="true">
-            <HeroVideo showToggle={false} stillOnPhones />
-          </div>
-          <div className={styles.quoteInner}>
-            <Suspense fallback={<QuickQuoteSkeleton variant="app" />}>
-              <HomeQuote organizationId={org.id} entityCountry={org.entityCountry ?? null} building={org.building ?? null} />
-            </Suspense>
-          </div>
+          <Suspense fallback={<div className={styles.quotePlaceholder} aria-busy />}>
+            <HomeQuote entityCountry={org.entityCountry ?? null} building={org.building ?? null} />
+          </Suspense>
         </div>
 
         <div className={`${styles.span5} ${styles.stack}`}>
           <NeedsYou items={needs} setup={{ done: doneCount, total: steps.length }} index={3} />
           <Suspense fallback={<RateWidgetSkeleton />}>
-            <RateWidget from={topRoute.from} to={topRoute.to} index={4} />
+            <RateWidget rates={rates} from={topRoute.from} to={topRoute.to} index={4} />
           </Suspense>
           <section className={styles.card} style={{ "--i": 5 } as React.CSSProperties} aria-labelledby="home-saved">
             <header className={styles.cardHead}>
@@ -162,5 +163,6 @@ export default async function HomePage() {
         <div className={`${styles.span6} ${styles.stretch}`} style={{ display: "grid", minWidth: 0 }}><Tools company={company} index={10} /></div>
       </div>
     </div>
+    </MobileHome>
   );
 }

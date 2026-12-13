@@ -9,7 +9,7 @@ import { waysToSend } from "../../lib/ways-to-send";
 import { useId, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowDownWideNarrow, ChevronDown, SlidersHorizontal, Check, ChevronRight, ArrowLeftRight, ArrowRight, ArrowUpRight, Award, Banknote, Clock3, CreditCard, FileBadge, FileSearch, Gift, Globe2, Info, Landmark, Coins, LockKeyhole, Megaphone, Search, ShieldCheck, Tag, Wallet, X, Zap } from "lucide-react";
+import { ArrowDownWideNarrow, ChevronDown, SlidersHorizontal, Check, ChevronRight, ArrowLeftRight, ArrowRight, ArrowUpRight, Award, Banknote, Clock3, CreditCard, FileBadge, FileSearch, Gift, Globe2, Info, Landmark, Coins, LockKeyhole, Megaphone, ShieldCheck, Tag, Wallet, X, Zap } from "lucide-react";
 import { Flag } from "@railor/ui";
 import type { CustomerContext, MarketCoverageProvider, PaymentMethod, PricePromotions, PriceRow, PriceUnavailable } from "@railor/core";
 // The compliance rules come from their own entry: the package root also exports the database client, which must not reach the browser.
@@ -23,10 +23,11 @@ import { PricingMethodologyCard, type MethodologySourceItem } from "../price/pri
 import { ProviderLogo } from "./provider-logo";
 import { ProviderRequirements } from "./provider-requirements";
 import { DeliveryAndPaperwork, FeesAndLimits, hasDeliveryContent, hasKycContent, KycGuide } from "./provider-detail-panels";
-import { extractTransferLimits } from "../../lib/format-provider-facts";
 import { buildOverviewJourney } from "../../lib/overview-journey";
 import type { Plan } from "../../lib/plans";
-import { isPlaceholder, providerFacts } from "../../lib/provider-facts";
+import { PayoutWave } from "./payout-wave";
+import { ProviderSearch } from "./quote-picker";
+import { providerFacts } from "../../lib/provider-facts";
 import { RailorLoadingScreen } from "../railor-loading-screen";
 import { RouteLoader, RowsSkeleton } from "../loaders";
 import { priceSourceTime } from "../../lib/connection-navigation";
@@ -260,7 +261,7 @@ export function PriceProviderBrowser(props: Props) {
       <div className={styles.browserTabs} role="tablist" aria-label="Pricing view" onKeyDown={tabKeys}>{["Providers", "Ways to send", "How to receive", "Historical data"].map((label, index) => <button type="button" role="tab" tabIndex={tab === label ? 0 : -1} id={`price-tab-${index}`} aria-controls={`price-panel-${index}`} aria-selected={tab === label} key={label} onClick={() => setTab(label)}>{index === 0 ? "Prices" : label === "Historical data" ? "History" : label}{index === 0 && <span>{rows.filter(row => row.recipientAmount != null).length}</span>}</button>)}</div>
       <div id="price-panel-0" role="tabpanel" aria-labelledby="price-tab-0" hidden={tab !== "Providers"}>
         <div className={styles.tableTools}>
-          <label className={styles.providerSearch}><Search size={14} />{!query && <span className={styles.narrowSearch} aria-hidden>Search</span>}<input aria-label="Search providers" placeholder="Search providers" value={query} onChange={(event) => setQuery(event.target.value)} />{query && <button type="button" aria-label="Clear provider search" onClick={() => setQuery("")}><X size={13} /></button>}</label>
+          <ProviderSearch query={query} onChange={setQuery} />
           <label className={styles.phoneSort}>
             <ArrowDownWideNarrow size={15} aria-hidden />{SORTS.find(([id]) => id === sort)?.[1]}<ChevronDown size={13} aria-hidden />
             <select value={sort} aria-label="Sort providers" onChange={e => setSort(e.target.value as PriceSortMode)}>
@@ -863,16 +864,6 @@ function SelectedProvider({ row, offer, best, reference, from, to, amount, loadi
   const sourceTime = priceSourceTime(row.observedAt, row.basis);
   const providerName = row.providerName.split(" · ")[0]!;
   const isPremium = plan !== "free";
-  const rawLimitLines = (
-    facts?.limits?.lines?.length
-      ? facts.limits.lines
-      : assessment?.limits
-        ? [assessment.limits]
-        : []
-  )
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0 && !isPlaceholder(line));
-  const limitsSummary = rawLimitLines.length ? extractTransferLimits(rawLimitLines, { from, to, amount }) : null;
   const overviewJourney = buildOverviewJourney({
     row,
     from,
@@ -912,11 +903,7 @@ function SelectedProvider({ row, offer, best, reference, from, to, amount, loadi
           status={sourceLabel} basis={row.basis} offer={Boolean(row.publicOffer)} />
         <dl className={styles.selectedMetrics}>
           <div>
-            <svg aria-hidden="true" className={styles.payoutWave} viewBox="0 0 300 100" preserveAspectRatio="none">
-              {Array.from({ length: 30 }, (_, i) => (
-                <path key={i} d={`M0 ${72 + i * .65} C90 ${90 - i * 4}, 105 ${-70 + i * 7}, 185 ${50 + i} S255 ${90 - i * 4}, 310 ${8 + i * 2.4}`} />
-              ))}
-            </svg>
+            <PayoutWave />
             <dt>{receiveLabel}</dt>
             <dd>{row.recipientAmount !== null ? <RollingPrice key={to} value={row.recipientAmount} /> : "—"} <small>{to}</small></dd>
           </div>
@@ -1008,11 +995,6 @@ function SelectedProvider({ row, offer, best, reference, from, to, amount, loadi
               complete={cost.kind === "cost"}
               unquotedFxSpread={isUnquotedFxSpread(row)}
               partialReference={isPartialRef}
-              receiveLabel={receiveLabel}
-              providerSlug={row.providerSlug}
-              providerName={providerName}
-              providerLogo={row.logoUrl}
-              limitsSummary={limitsSummary}
               journey={overviewJourney}
               onViewFees={() => {
                 setTab("Fees & limits");

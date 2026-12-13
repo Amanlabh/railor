@@ -1,8 +1,3 @@
-.segment { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--color-canvas); overflow-x: auto; scrollbar-width: none; }
-.segment button { flex: 1 0 auto; min-height: 38px; padding: 0 12px; border-radius: 999px; color: var(--color-muted); font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
-.segment button[aria-pressed="true"] { background: var(--color-surface); color: var(--color-ink); box-shadow: 0 1px 2px rgb(21 19 16 / .08), 0 2px 8px -2px rgb(21 19 16 / .12); }
-
-
 .secondary { display: inline-flex; width: 100%; min-height: 42px; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--color-line-strong); border-radius: 999px; background: var(--color-surface); color: var(--color-ink); font-size: 13.5px; font-weight: 650; }
 .secondary:hover { border-color: var(--color-ink); }
 
@@ -10,17 +5,8 @@
 .listTitle { display: inline-flex; align-items: center; gap: 8px; padding: 14px 0 12px; border-bottom: 2px solid var(--color-orange); color: var(--color-orange-deep); font-size: 13.5px; font-weight: 700; }
 .listTitle span { padding: 1px 7px; border-radius: 999px; background: var(--color-canvas); color: var(--color-muted); font-size: 11.5px; }
 
-.kindFilters { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 0; }
-.kindFilter { padding: 4px 10px; border: 1px solid var(--color-line); border-radius: 999px; background: var(--color-surface); color: var(--color-muted); font-size: 11.5px; font-weight: 650; white-space: nowrap; cursor: pointer; transition: border-color .15s, color .15s, background .15s; }
-.kindFilter:hover { border-color: var(--color-ink); color: var(--color-ink); }
-.kindFilter[aria-pressed="true"] { border-color: var(--color-ink); background: var(--color-ink); color: #fff; }
 
-.row { display: flex; width: 100%; grid-column: 1 / -1; align-items: center; gap: 12px; }
-.rowName { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 4px; }
-.rowName strong { overflow: hidden; color: var(--color-ink); font-size: 14.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.rowName > span { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--color-muted); font-size: 12px; }
-.rowName em { padding: 1px 7px; border-radius: 6px; background: var(--color-canvas); color: var(--color-ink-soft); font-size: 11px; font-style: normal; font-weight: 700; }
-.rowName em[data-tone="accent"], .detailTags [data-tone="accent"] { background: var(--color-lavender); color: var(--color-orange-deep); }
+.detailTags [data-tone="accent"] { background: var(--color-lavender); color: var(--color-orange-deep); }
 
 .tagChip {
   position: relative;
@@ -142,9 +128,6 @@
   .tagChip::after { content: ""; position: absolute; inset: -8px -4px; }
   .tagPopover { pointer-events: auto; }
 }
-.rowValue { display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: 4px; }
-.rowValue strong { color: var(--color-ink); font: 700 16px/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
-.rowValue span { color: var(--color-muted); font-size: 12px; }
 
 .fees { padding: 14px 14px 6px; border: 1px solid var(--color-line); border-radius: 16px; background: var(--color-surface); }
 .fees h3 { margin: 0 0 6px; color: var(--color-ink); font: 700 15px/1.25 var(--font-display); letter-spacing: -.015em; }
@@ -157,8 +140,19 @@
 .locked p { max-width: 54ch; margin: 0; color: var(--color-muted); font-size: 14.5px; line-height: 1.55; }
 .locked a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 999px; background: var(--color-ink); color: #fff; font-size: 14px; font-weight: 650; }
 
-.rowValue strong small {
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--color-muted);
+
+.rowTags { display:flex; flex-wrap:wrap; gap:5px; }
+.rowCost { grid-column:1/-1; font-size:12px; font-weight:560; color:var(--color-ink-soft); }
+.checked { color:var(--color-muted); font-size:12px; }
+.controls { position:relative; z-index:12; }
+@container (max-width: 520px) {
+  .rowCost { margin-left:47px; }
+  .checked { font-size:11px; }
 }
+@container (max-width: 340px) { .rowCost { margin-left:0; } }
+
+.rowPayout { font-size:12px; color:var(--color-muted); }
+@container (max-width:520px) { .rowPayout { display:none; } }
+
+.detailTags > span { font-size:12.5px; align-self:center; }
+.review { font-size:14px; line-height:1.55; margin:0 0 12px; }

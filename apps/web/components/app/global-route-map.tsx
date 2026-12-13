@@ -7,6 +7,7 @@ import { ArrowDownWideNarrow, ArrowRight, ArrowUpRight, ChevronDown, Compass, Se
 import { Flag } from "@railor/ui";
 import { COUNTRY_CENTROIDS } from "@railor/core/geo";
 import type { GlobalRoute } from "@railor/core/route-map";
+import { PROVIDER_HUBS } from "../../lib/provider-hubs";
 import { ProviderLogo } from "./provider-logo";
 import { routeKey } from "./route-globe";
 import { WorldCorridorGlobe } from "./world-corridor-globe";
@@ -22,6 +23,8 @@ export interface GlobalRouteMapProps {
 }
 
 const PAGE_SIZE = 14;
+const cities = new Map<string, string>();
+for (const hub of PROVIDER_HUBS) cities.set(hub.country, (cities.get(hub.country) ?? "") + " " + hub.city);
 /** Phones show a short first page and let the page itself scroll, instead of a list that traps the finger. */
 const PHONE_FIRST_PAGE = 6;
 const fee = (bps: number) => (bps / 100).toLocaleString("en-US", { maximumFractionDigits: 2 }) + "%";
@@ -68,7 +71,10 @@ export function GlobalRouteMap({ routes, countries, preset, presets, providersCh
   const [focus, setFocus] = useState<string | null>(null);
   const [pricedOnly, setPricedOnly] = useState(false);
   const [showAll, setShowAll] = useState(false);
-  const [selection, setSelection] = useState<string | null>(null);
+  const [selection, setSelection] = useState<string | null>(() => {
+    const featured = routes.find(route => route.entityCountry === "GB" && route.destinationCountry === "IN");
+    return featured ? routeKey(featured) : null;
+  });
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE_SIZE);
   const labels = useMemo(() => new Map(countries.map((country) => [country.code, country.name])), [countries]);
@@ -94,9 +100,9 @@ export function GlobalRouteMap({ routes, countries, preset, presets, providersCh
     const results = visible.filter((route) =>
       matchesRouteSearch(
         query,
-        `${route.entityCountry} ${route.sourceCurrency ?? ""} ${labels.get(route.entityCountry) ?? ""}`,
-        `${route.destinationCountry} ${route.destinationCurrency ?? ""} ${labels.get(route.destinationCountry) ?? ""}`,
-      ),
+        `${route.entityCountry} ${route.sourceCurrency ?? ""} ${labels.get(route.entityCountry) ?? ""}${cities.get(route.entityCountry) ?? ""}`,
+        `${route.destinationCountry} ${route.destinationCurrency ?? ""} ${labels.get(route.destinationCountry) ?? ""}${cities.get(route.destinationCountry) ?? ""}`,
+      ) || route.providers.some(provider => provider.name.toLowerCase().includes(query.trim().toLowerCase())),
     );
     return results.sort((a, b) => {
       if (preset === "cheapest") {
@@ -160,7 +166,9 @@ export function GlobalRouteMap({ routes, countries, preset, presets, providersCh
           from: selected.sourceCurrency,
           to: selected.destinationCurrency,
           amount: "1000",
-          toCountry: selected.destinationCountry,
+          country: selected.entityCountry,
+          destinationCountry: selected.destinationCountry,
+          direction: "send",
         })}`
       : "/app/prices";
 
@@ -172,7 +180,7 @@ export function GlobalRouteMap({ routes, countries, preset, presets, providersCh
             <i aria-hidden /> Cross-Border Payment Atlas
           </span>
           <h1 id="route-map-title">Global route map</h1>
-          <p>Click any corridor or country to zoom in, inspect verified providers, and jump straight into live FX pricing.</p>
+          <p>Select a route to see providers, fees and eligibility.</p>
         </div>
         <dl className={styles.totals}>
           <div>
@@ -221,6 +229,7 @@ export function GlobalRouteMap({ routes, countries, preset, presets, providersCh
             checked={pricedOnly}
             onChange={(event) => {
               setPricedOnly(event.target.checked);
+              setSelection(null);
               setLimit(PAGE_SIZE);
             }}
           />
@@ -252,7 +261,7 @@ export function GlobalRouteMap({ routes, countries, preset, presets, providersCh
                   ? `${name(selected.entityCountry)} → ${name(selected.destinationCountry)}`
                   : focus
                     ? `${name(focus)} corridors`
-                    : "World payment corridors"}
+                    : "Provider map"}
               </h2>
               <p>
                 {selected
@@ -310,11 +319,12 @@ export function GlobalRouteMap({ routes, countries, preset, presets, providersCh
             <div className={styles.search}>
               <Search size={15} aria-hidden />
               <input
-                aria-label="Search routes by country or currency"
-                placeholder="Search country or currency"
+                aria-label="Search by city, country, currency or provider"
+                placeholder="City, currency or provider"
                 value={query}
                 onChange={(event) => {
                   setQuery(event.target.value);
+                  setSelection(null);
                   setLimit(PAGE_SIZE);
                 }}
               />
@@ -336,7 +346,7 @@ export function GlobalRouteMap({ routes, countries, preset, presets, providersCh
             </p>
           </div>
 
-          <div className={styles.results} data-first={limit === PAGE_SIZE || undefined} tabIndex={searchResults.length > 4 ? 0 : undefined} aria-label="Matching routes">
+          <div data-lenis-prevent className={styles.results} data-first={limit === PAGE_SIZE || undefined} tabIndex={searchResults.length > 4 ? 0 : undefined} aria-label="Matching routes">
             {searchResults.length ? (
               <>
                 <ul>
@@ -402,6 +412,7 @@ export function GlobalRouteMap({ routes, countries, preset, presets, providersCh
 
           {selected ? (
             <section aria-label="Selected route" className={styles.details} key={routeKey(selected) + preset}>
+              <span className={styles.selectedKicker}>Selected route</span>
               <div className={styles.selectedHeading}>
                 <div className={styles.selectedTitleWrap}>
                   <span className={styles.flags}>
@@ -423,7 +434,7 @@ export function GlobalRouteMap({ routes, countries, preset, presets, providersCh
                   : ""}
                 {selected.conditional ? ` · ${selected.conditional} need extra checks` : ""}
               </p>
-              <ul className={styles.providers} aria-label="Ranked providers" tabIndex={selected.providers.length > 3 ? 0 : undefined}>
+              <ul data-lenis-prevent className={styles.providers} aria-label="Ranked providers" tabIndex={selected.providers.length > 3 ? 0 : undefined}>
                 {selected.providers.map((provider, index) => (
                   <li
                     className={styles.provider}
@@ -451,7 +462,7 @@ export function GlobalRouteMap({ routes, countries, preset, presets, providersCh
               </ul>
               <div className={styles.detailActions}>
                 <Link href={selectedCompareHref} className={styles.detailLink}>
-                  Compare live prices <ArrowUpRight size={15} aria-hidden />
+                  Compare this route <ArrowUpRight size={15} aria-hidden />
                 </Link>
                 <Link
                   href={

@@ -3,13 +3,13 @@ import { Flag } from "@railor/ui";
 import { GUIDE_TOPICS, guideHref, type GuideMeta } from "../../../lib/guides/catalog";
 import styles from "./guides.module.css";
 
-/** The picture on a guide's card: its drawn banner, or coins and flags for a guide that has none yet. */
+/** The picture on a guide's card: its cover photo, or coins and flags for a guide that has none yet. */
 export function GuideArt({ guide }: { guide: GuideMeta }) {
   if (guide.banner) {
     return (
       <div className={`${styles.art} ${styles.artBanner}`} data-topic={guide.topic} aria-hidden>
-        {/* eslint-disable-next-line @next/next/no-img-element -- a small static vector illustration */}
-        <img src={guide.banner} alt={guide.title} width={1200} height={440} loading="lazy" decoding="async" />
+        {/* eslint-disable-next-line @next/next/no-img-element -- local WebP cover */}
+        <img src={guide.banner} alt={guide.title} width={1200} height={540} loading="lazy" decoding="async" />
       </div>
     );
   }

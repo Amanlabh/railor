@@ -1,0 +1,41 @@
+.header, .brand, .all, .row { display:flex; align-items:center; }
+.header { justify-content:space-between; align-items:flex-end; gap:18px; margin-bottom:36px; }
+.brand { font-size:24px; font-weight:650; letter-spacing:-.04em; gap:5px; margin-bottom:16px; }
+.brand span { background:var(--color-brand); border-radius:50%; width:36px; height:36px; display:grid; place-content:center; margin-right:4px; }
+.header h2 { font-size:clamp(32px,4.1vw,54px); font-weight:660; line-height:1.06; letter-spacing:-.048em; text-wrap:balance; }
+.brand b, .all, .meta strong { color:var(--color-brand); }
+.all { flex:none; font-size:16px; gap:10px; border:1px solid currentColor; padding:11px 20px; border-radius:30px; font-weight:600; }
+.features { display:grid; grid-template-columns:1.13fr 1fr; grid-template-rows:repeat(3,auto); column-gap:4.5%; }
+.feature { grid-row:span 3; }
+.art { display:block; overflow:hidden; border-radius:20px; aspect-ratio:1.84; }
+.art img { width:100%; height:100%; object-fit:cover; }
+.feature .art { margin-bottom:22px; }
+.row { gap:6%; }
+.row:not(:last-child) { border-bottom:1px solid var(--color-line-strong); padding-bottom:16px; }
+.row + .row { padding-top:16px; }
+.row .art { width:32%; flex:none; aspect-ratio:1.26; border-radius:15px; }
+.meta { font-size:clamp(13px,1.25vw,16px); line-height:1.4; color:var(--color-muted); }
+.meta strong { font-weight:620; }
+.features h3 { margin-top:9px; font-size:clamp(21px,2.55vw,34px); font-weight:635; line-height:1.12; letter-spacing:-.036em; text-wrap:pretty; }
+.row h3 { font-size:clamp(20px,2.05vw,28px); }
+.features svg { display:inline; width:.85em; height:.85em; vertical-align:baseline; }
+.summary { font-size:17px; margin-top:10px; color:var(--color-ink-soft); }
+@media (hover:hover) {
+  .features a:hover h3 { color:var(--color-brand); }
+  .all:hover { color:white; background:var(--color-brand); }
+}
+@media(max-width:760px) {
+  .header { position:relative; margin-bottom:24px; }
+  .all { position:absolute; top:0; right:0; font-size:13px; gap:3px; padding:9px 10px; }
+  .brand { font-size:19px; height:40px; margin-bottom:20px; }
+  .brand span { width:28px; height:28px; }
+  .features { display:block; }
+  .feature { display:block; margin-bottom:24px; }
+  .feature h3 { font-size:25px; }
+  .feature .art { margin-bottom:14px; }
+  .summary { font-size:16px; }
+  .row { gap:4%; }
+  .row h3 { font-size:18px; margin-top:5px; }
+  .row .art { aspect-ratio:1.08; }
+}
+@media(max-width:360px) { .brand { font-size:16px; gap:3px; } .all { font-size:12px; } }

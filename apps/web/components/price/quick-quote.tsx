@@ -94,6 +94,7 @@ function ago(ms: number) {
 }
 
 export function QuickQuote({ variant, currencies, initial, initialResult, initialError, compareBase, entityCountry }: QuickQuoteProps) {
+  const root = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
   const [from, setFrom] = useState(initial.from);
   const [to, setTo] = useState(initial.to);
@@ -150,7 +151,7 @@ export function QuickQuote({ variant, currencies, initial, initialResult, initia
     setLoading(true);
     const q = new URLSearchParams({ from, to, amount: String(amount), market: "1", ...contextParams(context) });
     try {
-      const res = await fetch(`/api/prices?${q}`, { signal: ctl.signal, cache: "no-store" });
+      const res = await fetch(`/api/prices?${q}&view=quick${intentional ? "&intent=compare" : ""}`, { signal: ctl.signal, cache: "no-store" });
       const body = (await res.json().catch(() => ({}))) as (PriceCheckResult) & { error?: string };
       if (controller.current !== ctl || ctl.signal.aborted) return;
       if (!res.ok) throw new Error(body.error ?? "Prices couldn’t load right now.");
@@ -192,8 +193,25 @@ export function QuickQuote({ variant, currencies, initial, initialResult, initia
   }, [from, to, amountText, context]);
 
   useEffect(() => {
-    const tick = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(tick);
+    let timer: number | undefined;
+    let inView = false;
+    const update = () => {
+      window.clearInterval(timer);
+      if (!inView || document.hidden) return;
+      setNow(Date.now());
+      timer = window.setInterval(() => setNow(Date.now()), 5000);
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = Boolean(entry?.isIntersecting);
+      update();
+    });
+    observer.observe(root.current!);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearInterval(timer);
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", update);
+    };
   }, []);
   useEffect(() => {
     if (!loading && valid && !cardComingSoon && !error && document.visibilityState === "visible" && fetchedAt && now - fetchedAt >= REFRESH_SECONDS * 1000) void load();
@@ -224,7 +242,7 @@ export function QuickQuote({ variant, currencies, initial, initialResult, initia
   const topCost = top ? benchmarkCost(top, amount, midRate, to) : null;
 
   return (
-    <div className={styles.quote} data-variant={variant}>
+    <div ref={root} className={styles.quote} data-variant={variant}>
       <div className={styles.card}>
         <div className={styles.progress} data-active={pending || undefined} aria-hidden />
         <div className={styles.cardHead}>

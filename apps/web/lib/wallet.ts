@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { eq } from "drizzle-orm";
 import {
   appendWalletEntry,
@@ -46,14 +47,14 @@ export async function walletCovers(organizationId: string, action: WalletMetered
 }
 
 /** The sidebar pill must never take the whole workspace down with it. */
-export async function shellWalletBalance(organizationId: string, userId: string): Promise<number | null> {
+export const shellWalletBalance = cache(async (organizationId: string, userId: string): Promise<number | null> => {
   try {
     return (await ensureWallet(organizationId, userId)).balanceCents;
   } catch (error) {
     console.error("wallet balance unavailable", error);
     return null;
   }
-}
+});
 
 export async function listWalletEntries(organizationId: string, range: WalletRange, now = new Date()): Promise<WalletEntry[]> {
   return walletHistory(await getDb(), organizationId, { since: walletRangeStart(range, now) });

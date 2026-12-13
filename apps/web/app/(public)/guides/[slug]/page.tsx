@@ -68,8 +68,8 @@ export default async function GuidePage({ params, searchParams }: Props) {
       </header>
       {guide.banner ? (
         <figure className={styles.articleBanner} aria-hidden>
-          {/* eslint-disable-next-line @next/next/no-img-element -- a static vector illustration drawn for this guide */}
-          <img src={guide.banner} alt="" width={1200} height={440} decoding="async" fetchPriority="high" />
+          {/* eslint-disable-next-line @next/next/no-img-element -- local WebP cover */}
+          <img src={guide.banner} alt="" width={1200} height={540} decoding="async" fetchPriority="high" />
         </figure>
       ) : null}
 

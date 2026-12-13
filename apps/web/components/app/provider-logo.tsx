@@ -6,6 +6,13 @@ import { fallbackFill } from "../marketing/logo-fallback";
 
 const localLogos: Readonly<Record<string, string>> = logoManifest;
 
+export function providerMark(slug: string, src?: string, localOnly = false) {
+  const key = slug.replace(/^market:/, "").toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 64) || "provider";
+  const local = Object.hasOwn(localLogos, key) ? localLogos[key] : undefined;
+  const url = local ? `/brand/providers/${local}` : localOnly ? null : `/api/logos/${key}${src ? `?src=${encodeURIComponent(src)}` : ""}`;
+  return { key, url };
+}
+
 /**
  * A bundled brand mark or the provider's same-origin logo endpoint.
  * A monogram fills the tile if the image is unavailable.
@@ -32,9 +39,7 @@ export function ProviderLogo({
 }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const img = useRef<HTMLImageElement>(null);
-  const key = slug.replace(/^market:/, "").toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 64) || "provider";
-  const local = Object.hasOwn(localLogos, key) ? localLogos[key] : undefined;
-  const url = local ? `/brand/providers/${local}` : localOnly ? null : `/api/logos/${key}${src ? `?src=${encodeURIComponent(src)}` : ""}`;
+  const { key, url } = providerMark(slug, src, localOnly);
   // An image that settled before hydration never fires onLoad/onError; check it once mounted.
   useEffect(() => {
     const el = img.current;

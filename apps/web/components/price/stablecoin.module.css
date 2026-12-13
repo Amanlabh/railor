@@ -367,3 +367,15 @@
 }
 
 .taxTools > button { padding-inline: 13px; font-size: 13px; gap: 5px; }
+
+.swapCard.calculator { gap:8px; max-width:none; }
+.swapFields .swapField > .amountHead { display:flex; flex-wrap:wrap; gap:4px; align-items:center; justify-content:space-between; margin-top:0; }
+.amountHead button { border-radius:6px; font-size:12px; font-weight:650; color:var(--color-muted); padding:4px 6px; }
+.amountHead button:hover { color:var(--color-ink); }
+.amountHead button[aria-pressed=true] { background:var(--color-ink); color:white; }
+.swapFields .swapField:first-child { padding-bottom:26px; }
+.calculator .checked { justify-content:center; gap:6px; line-height:1.4; }
+@container (max-width:520px) {
+  .quoteRow .cardNetworks { display:none; }
+  .quoteRow .taxNoteLine { overflow-wrap:anywhere; }
+}

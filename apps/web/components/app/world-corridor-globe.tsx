@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import Link from "next/link";
-import { ArrowRight, ArrowUpRight, LocateFixed, Minus, Pause, Play, Plus } from "lucide-react";
+import { LocateFixed, Minus, Pause, Play, Plus } from "lucide-react";
 import { Flag } from "@railor/ui";
 import { COUNTRY_CENTROIDS } from "@railor/core/geo";
 import type { GlobalRoute } from "@railor/core/route-map";
@@ -11,7 +10,6 @@ import { routeKey } from "./route-globe";
 import type { EngineRoute, GlobeEngine } from "./world-globe-engine";
 import styles from "./global-route-map.module.css";
 
-const formatFee = (bps: number) => `${(bps / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
 
 /**
  * The dark, rotatable 3D globe of payment corridors. three.js and the 50m world borders are loaded on demand
@@ -87,6 +85,7 @@ export function WorldCorridorGlobe({
         const engine = await Engine.create({
           container: stage,
           centroids: COUNTRY_CENTROIDS,
+          home: { target: { lat: 26, lng: 45 }, distance: 3.5 },
           reducedMotion: reducedRef.current,
           handlers: {
             onHoverCountry: setHover,
@@ -124,7 +123,10 @@ export function WorldCorridorGlobe({
     if (status === "ready") engineRef.current?.setLabels(new Map(labelRefs.current));
   }, [status, labelCodes]);
 
-  useEffect(() => { engineRef.current?.setAutoRotate(spinning); }, [spinning, status]);
+  useEffect(() => {
+    engineRef.current?.setAutoRotate(spinning);
+    engineRef.current?.setReducedMotion(reduced || !spinning);
+  }, [spinning, reduced, status]);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const engine = engineRef.current;
@@ -145,15 +147,6 @@ export function WorldCorridorGlobe({
     event.preventDefault();
     action();
   }
-
-  const compareHref = selected && selected.sourceCurrency && selected.destinationCurrency
-    ? `/app/prices?${new URLSearchParams({
-        from: selected.sourceCurrency,
-        to: selected.destinationCurrency,
-        amount: "1000",
-        ...(selected.destinationCountry ? { toCountry: selected.destinationCountry } : {}),
-      })}`
-    : "/app/prices";
 
   function reset() {
     onClearSelection();
@@ -190,7 +183,7 @@ export function WorldCorridorGlobe({
         </div>
       ) : null}
       {status === "error" ? (
-        <p className={styles.globeFallback}>The 3D globe needs WebGL, which this browser couldn’t start. Browse every corridor in the list on the right.</p>
+        <p className={styles.globeFallback}>The 3D globe needs WebGL, which this browser couldn’t start. Browse every corridor in the route list.</p>
       ) : null}
 
       {hover ? (
@@ -210,43 +203,12 @@ export function WorldCorridorGlobe({
         </div>
       ) : null}
 
-      {selected ? (
-        <div className={styles.routeHud} role="region" aria-label="Selected corridor summary">
-          <div className={styles.routeHudHead}>
-            <span className={styles.flags}>
-              <Flag code={selected.entityCountry} size={22} round />
-              <Flag code={selected.destinationCountry} size={22} round />
-            </span>
-            <div className={styles.routeHudTitle}>
-              <strong>
-                {countryName(selected.entityCountry)} <ArrowRight size={13} aria-hidden /> {countryName(selected.destinationCountry)}
-              </strong>
-              <span>
-                {selected.sourceCurrency && selected.destinationCurrency ? `${selected.sourceCurrency} → ${selected.destinationCurrency} · ` : ""}
-                {selected.supported} {selected.supported === 1 ? "provider" : "providers"}
-                {selected.cheapest
-                  ? ` · From ${formatFee(selected.cheapest.feeBps)} (${selected.cheapest.provider.name})`
-                  : selected.indicativeFee
-                    ? ` · From ${formatFee(selected.indicativeFee.feeBps)} + FX`
-                    : ""}
-              </span>
-            </div>
-          </div>
-          <div className={styles.routeHudActions}>
-            <Link href={compareHref} className={styles.routeHudCta}>
-              Compare live prices <ArrowUpRight size={13} aria-hidden />
-            </Link>
-            <button type="button" className={styles.routeHudReset} onClick={reset}>Reset view</button>
-          </div>
-        </div>
-      ) : null}
-
       <div className={styles.zoomControls} role="group" aria-label="Globe controls">
         <button type="button" aria-label="Zoom in" disabled={status !== "ready" || limits.atMin} onClick={() => engineRef.current?.zoomBy(1.45)}><Plus size={15} /></button>
         <button type="button" aria-label="Zoom out" disabled={status !== "ready" || limits.atMax} onClick={() => engineRef.current?.zoomBy(0.69)}><Minus size={15} /></button>
         <button type="button" aria-label="Reset globe view" title="Reset view" disabled={status !== "ready"} onClick={reset}><LocateFixed size={15} /></button>
         {!reduced ? (
-          <button type="button" aria-label={spinning ? "Pause auto-rotation" : "Resume auto-rotation"} title={spinning ? "Pause rotation" : "Resume rotation"} aria-pressed={spinning} disabled={status !== "ready"} onClick={() => setSpinning((value) => !value)}>
+          <button type="button" aria-label={spinning ? "Pause globe animation" : "Resume globe animation"} title={spinning ? "Pause animation" : "Resume animation"} aria-pressed={spinning} disabled={status !== "ready"} onClick={() => setSpinning((value) => !value)}>
             {spinning ? <Pause size={14} /> : <Play size={14} />}
           </button>
         ) : null}
