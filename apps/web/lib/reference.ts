@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { loadReferenceData } from "@railor/core";
 import { ensureMigrated } from "@railor/database";
 import { currencyFlagCode, type PickerOption } from "@railor/ui";
@@ -122,7 +123,7 @@ export function optionsByField(ref: ReferenceOptions): Record<string, PickerOpti
 }
 
 /** The subset of reference data the payment-intent pickers need (serializable for client components). */
-export async function getIntentOptions() {
+export const getIntentOptions = cache(async () => {
   const ref = await getReferenceOptions();
   return {
     countries: ref.countries,
@@ -131,4 +132,4 @@ export async function getIntentOptions() {
     networks: ref.networks,
     currencyByCountry: ref.currencyByCountry,
   };
-}
+});

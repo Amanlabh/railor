@@ -12,11 +12,13 @@ import styles from "./one-place.module.css";
 const ORBIT = [["US", 50], ["IN", 56], ["GB", 44], ["AE", 46], ["MX", 44], ["SG", 42], ["DE", 46], ["PH", 44]] as const;
 const PHONE_ROWS = [["wise", "Wise", "Best"], ["remitly", "Remitly", null], ["revolut", "Revolut", null], ["western-union", "Western Union", null]] as const;
 
-/** Countries in the World Bank fee survey that Railor prices, with a flag we can draw. */
+// A short sample keeps the decorative loop small. The full directory remains in Guides.
+const FLAG_SAMPLE = new Set(["IN", "MX", "PH", "BR", "VN", "CO", "EG", "BD", "NG", "PK",
+  "ID", "LK", "KE", "NP", "MA", "GH", "TH", "CN", "TR", "ZA"]);
 function surveyCountries() {
   const flags = path.join(process.cwd(), "public", "flags");
   return remittanceSurvey({ sourceCurrency: "USD", destinationCurrency: "INR", amount: 1000 }).destinationOptions
-    .filter((country) => fs.existsSync(path.join(flags, `${country.code}.svg`)));
+    .filter(country => FLAG_SAMPLE.has(country.code) && fs.existsSync(path.join(flags, country.code + ".svg")));
 }
 
 /**
@@ -84,12 +86,12 @@ export async function OnePlaceSection() {
           <div className={`${styles.stage} ${styles.globeStage}`}>
             {/* eslint-disable-next-line @next/next/no-img-element -- a cached dotted globe */}
             <img className={styles.globe} src="/images/globe-dots.svg" alt="Global transfer corridors across supported countries" width={640} height={640} loading="lazy" decoding="async" />
-            <div className={styles.ribbons} aria-label={`${countries.length} countries in the World Bank fee survey`}>
+            <div className={styles.ribbons} aria-hidden="true">
               {rows.map((row, r) => (
                 <div key={r} className={styles.ribbon} data-reverse={r === 1 || undefined}>
-                  <ul aria-hidden={r === 1 || undefined}>
+                  <ul>
                     {[...row, ...row].map((country, i) => (
-                      <li key={`${country.code}-${i}`} aria-hidden={i >= row.length || undefined}><Flag code={country.code} size={18} round />{country.name}</li>
+                      <li key={`${country.code}-${i}`}><Flag code={country.code} size={18} round />{country.name}</li>
                     ))}
                   </ul>
                 </div>

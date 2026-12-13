@@ -136,7 +136,7 @@ export function MetabolicVsAiSection({ signedIn: _signedIn = false }: { signedIn
                 fps={COMPARISON_FPS}
                 initialFrame={reducedMotion ? COMPARISON_STILL_FRAME : 0}
                 loop
-                autoPlay={!reducedMotion}
+                autoPlay={false}
                 initiallyMuted
                 numberOfSharedAudioTags={0}
                 acknowledgeRemotionLicense
@@ -152,7 +152,7 @@ export function MetabolicVsAiSection({ signedIn: _signedIn = false }: { signedIn
                 fps={COMPARISON_FPS}
                 initialFrame={reducedMotion ? COMPARISON_STILL_FRAME : 0}
                 loop
-                autoPlay={!reducedMotion}
+                autoPlay={false}
                 initiallyMuted
                 numberOfSharedAudioTags={0}
                 acknowledgeRemotionLicense

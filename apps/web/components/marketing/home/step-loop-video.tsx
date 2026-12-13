@@ -17,7 +17,6 @@ export function StepLoopVideo({
   posterSrc: string;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [src, setSrc] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
@@ -27,21 +26,28 @@ export function StepLoopVideo({
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduced || saveData) return;
 
-    setSrc(videoSrc);
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!element) return;
-        if (entry?.isIntersecting) {
-          element.play().catch(() => undefined);
-        } else {
-          element.pause();
-        }
-      },
-      { threshold: 0.15 },
-    );
+    // An autoplay attribute can download the entire clip even with preload="none".
+    // Keep the URL off the video until this particular step is visible.
+    let visible = false;
+    const sync = () => {
+      if (!visible || document.hidden) {
+        element.pause();
+        return;
+      }
+      if (element.getAttribute("src") !== videoSrc) element.src = videoSrc;
+      void element.play().catch(() => undefined);
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = (entry?.intersectionRatio ?? 0) >= 0.15;
+      sync();
+    }, { threshold: [0, 0.15] });
     observer.observe(element);
-    return () => observer.disconnect();
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+      element.pause();
+    };
   }, [videoSrc]);
 
   return (
@@ -59,14 +65,11 @@ export function StepLoopVideo({
       <video
         ref={videoRef}
         className={styles.stepVideo}
-        src={src ?? undefined}
-        poster={posterSrc}
         data-playing={playing || undefined}
         muted
         loop
         playsInline
-        autoPlay
-        preload="metadata"
+        preload="none"
         onPlaying={() => setPlaying(true)}
       />
     </div>
