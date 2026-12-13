@@ -3,7 +3,6 @@ import { getSession } from "../../../lib/auth";
 import { PRESET_COMPARISONS } from "../../../lib/compare-presets";
 import { ProviderWorkspace } from "../../../components/app/provider-workspace";
 import { requireSignedIn } from "../../../lib/sign-in-gate";
-import { CompareTypeTabs } from "../../../components/app/compare-type-tabs";
 import { GatewayMatchupBoard } from "../../../components/price/gateway-matchup-board";
 import { gatewayCompany, POPULAR_MATCHUPS } from "../../../lib/gateway-matchup";
 
@@ -22,14 +21,7 @@ export default async function ComparePage({
     const first = known(params.a) ?? POPULAR_MATCHUPS[0]![0];
     const second = known(params.b);
     return (
-      <div className="flex flex-col gap-5">
-        <CompareTypeTabs type="gateways" />
-        <header className="flex flex-col gap-1">
-          <h1 className="text-[26px] font-bold tracking-tight">Compare payment gateways</h1>
-          <p className="text-[14px] text-[var(--color-muted)]">What each takes from a payment, when the money arrives, and which businesses it refuses.</p>
-        </header>
         <GatewayMatchupBoard initial={[first, second && second !== first ? second : POPULAR_MATCHUPS.find(([a]) => a === first)?.[1] ?? (first === "razorpay" ? "cashfree" : "razorpay")]} />
-      </div>
     );
   }
   const [summaries, reference, session, tickers] = await Promise.all([

@@ -50,6 +50,7 @@ export interface MatchupSection {
   market: GatewayMarket;
   title: string;
   rows: MatchupRow[];
+  kycStart: number;
 }
 
 export interface MatchupBrand {
@@ -64,6 +65,7 @@ export interface GatewayMatchup {
   brands: [MatchupBrand, MatchupBrand];
   /** The main difference in one sentence. */
   verdict: string;
+  example?: { where: string; amount: string; fees: [string,string]; settlement: [string,string]; winner: 0 | 1 | null; gap: string };
   /** The few rows a share card has room for. */
   card: MatchupRow[];
   sections: MatchupSection[];
@@ -117,13 +119,14 @@ function section(a: GatewayCompany, b: GatewayCompany, market: GatewayMarket): M
   rows.push(both("Money arrives", (entry) => entry.settlement));
   if (sides.some((entry) => entry?.payout)) rows.push(both("Paying out", (entry) => entry.payout ?? "Not published"));
   rows.push(both("Type", (entry) => (entry.kind === "merchant_of_record" ? "Merchant of record" : "Payment gateway")));
+  const kycStart = rows.length;
   rows.push(both("Sign-up documents", (entry) => kycText(entry, "; ")));
   if (sides.some((entry) => entry && GATEWAY_KYC[entry.id]?.review)) rows.push(both("Approval time", (entry) => GATEWAY_KYC[entry.id]?.review ?? "Not stated on the pages read"));
-  return { market, title: label, rows };
+  return { market, title: label, rows, kycStart };
 }
 
-function verdict(a: GatewayCompany, b: GatewayCompany, shared: GatewayMarket[]): string {
-  if (!shared.length) return `No market in common: ${a.name} is listed for ${marketNames(a)}; ${b.name} for ${marketNames(b)}.`;
+function verdict(a: GatewayCompany, b: GatewayCompany, shared: GatewayMarket[]): Pick<GatewayMatchup, "verdict" | "example"> {
+  if (!shared.length) return { verdict: `No market in common: ${a.name} is listed for ${marketNames(a)}; ${b.name} for ${marketNames(b)}.` };
   for (const market of shared) {
     const { currency, methods, amounts } = GATEWAY_MARKETS[market];
     for (const method of methods) {
@@ -131,14 +134,21 @@ function verdict(a: GatewayCompany, b: GatewayCompany, shared: GatewayMarket[]):
       if (left!.fee === null || right!.fee === null || left!.rate?.plus || right!.rate?.plus) continue;
       const difference = Math.round((left!.fee + (left!.tax ?? 0) - right!.fee - (right!.tax ?? 0)) * 100) / 100;
       const where = `${place(market)}, ${methodLabel(method, market)}`;
-      if (difference === 0) return `${where}: the same published fee on ${money(amounts[1]!, currency)}.`;
+      const example: NonNullable<GatewayMatchup["example"]> = {
+        where, amount: money(amounts[1]!, currency),
+        fees: [money(left!.fee + (left!.tax ?? 0), currency), money(right!.fee + (right!.tax ?? 0), currency)],
+        settlement: [shortSettlement(entryIn(a, market)!.settlement), shortSettlement(entryIn(b, market)!.settlement)],
+        winner: difference === 0 ? null : difference < 0 ? 0 : 1,
+        gap: money(Math.abs(difference), currency),
+      };
+      if (difference === 0) return { example, verdict: `${where}: the same published fee on ${money(amounts[1]!, currency)}.` };
       const [low, high] = difference < 0 ? [a.name, b.name] : [b.name, a.name];
-      return `${where}: ${low} costs ${money(Math.abs(difference), currency)} less than ${high} on ${money(amounts[1]!, currency)}.`;
+      return { example, verdict: `${where}: ${low} costs ${money(Math.abs(difference), currency)} less than ${high} on ${money(amounts[1]!, currency)}.` };
     }
   }
   const silent = [a, b].filter((company) => shared.every((market) => !Object.keys(entryIn(company, market)!.rates).length));
-  if (silent.length) return `${silent.map((company) => company.name).join(" and ")} publish${silent.length > 1 ? "" : "es"} no rates, so ask for a quote before comparing price.`;
-  return `Their published rates in ${shared.map((market) => GATEWAY_MARKETS[market].label).join(", ")} are not like for like. See each method below.`;
+  if (silent.length) return { verdict: `${silent.map((company) => company.name).join(" and ")} publish${silent.length > 1 ? "" : "es"} no rates, so ask for a quote before comparing price.` };
+  return { verdict: `Their published rates in ${shared.map((market) => GATEWAY_MARKETS[market].label).join(", ")} are not like for like. See each method below.` };
 }
 
 /** One simple fee row: the first method both publish, else each side's own first method. */
@@ -170,7 +180,7 @@ export function gatewayMatchup(a: GatewayCompany, b: GatewayCompany): GatewayMat
   return {
     names: [a.name, b.name],
     brands: [{ slug: a.slug, name: a.name, website: a.website }, { slug: b.slug, name: b.name, website: b.website }],
-    verdict: verdict(a, b, shared),
+    ...verdict(a, b, shared),
     card,
     sections: [...shared, ...others].map((market) => section(a, b, market)),
     checkedOn: GATEWAYS_CHECKED,

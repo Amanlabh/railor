@@ -36,6 +36,9 @@ describe("gateway matchups", () => {
     const matchup = pair("razorpay", "cashfree");
     expect(matchup.verdict).toBe("India, UPI: Cashfree costs INR 1.18 less than Razorpay on INR 2,000.");
     expect(matchup.sections[0]!.rows[0]).toMatchObject({ better: "b" });
+    expect(matchup.example).toEqual({ where: "India, UPI", amount: "INR 2,000", fees: ["INR 47.20", "INR 46.02"], settlement: ["2 working days", "1 to 2 working days"], winner: 1, gap: "INR 1.18" });
+    expect(pair("cashfree", "razorpay").example?.winner).toBe(0);
+    expect(pair("cashfree", "paystrax").example).toBeUndefined();
   });
 
   it("does not call a winner when one publishes no rate", () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ComponentProps } from "react";
-import { ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, ChevronDown, Clock3, Landmark, Share2, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ArrowRight, Pencil, ShieldCheck, BriefcaseBusiness, ChevronDown, Clock3, Landmark, Share2, UserRound } from "lucide-react";
 import { Flag } from "@railor/ui";
 import type { PriceCheckResult, PriceRow } from "@railor/core";
 import { PRESET_COMPARISONS, formatFeeAmountCell, paymentMethodLabel, pickTopComparisonRows } from "../../lib/compare-presets";
@@ -10,8 +10,8 @@ import { comparisonGap, completePrice, methods, priceLabel, priceQuery, type Quo
 import { currencySymbol, formatCurrencyMoney, formatCurrencyRate } from "../../lib/format-provider-facts";
 import { providerIdentity, shortApproxDelivery } from "../../lib/price-display";
 import { priceView } from "../../lib/price-view";
-import { effectiveCostPct } from "../../lib/price-sort";
-import { goHref } from "../../lib/provider-go";
+import { deliveryMinutes, effectiveCostPct } from "../../lib/price-sort";
+import { ComparisonSummary, ComparisonRow } from "./comparison-layout";
 import { CompareTypeTabs } from "./compare-type-tabs";
 import { ProviderLogo } from "./provider-logo";
 import { RouteOptionPicker } from "./route-option-picker";
@@ -70,7 +70,7 @@ function QuoteControls({ input, update, busy, refresh }: {
     <button type="button" className={s.summary} aria-expanded={edit} onClick={() => setEdit(!edit)}>
       <Account size={16} /> {profile === "business" ? "Business" : "Personal"}
       <span>·</span><Landmark size={16} /> {to === "INR" ? methods[method] : "Sending"}
-      <strong>{edit ? "Done" : "Edit"}</strong>
+      <strong><Pencil size={15}/>{edit ? "Done" : "Edit"}</strong>
     </button>
     <div className={s.settings} data-open={edit}>
       <label><Account size={16} />
@@ -149,6 +149,7 @@ export function ProviderWorkspace(props: BoardProps) {
   const rows = preferred.map(row => row ?? remaining.shift()).filter((row): row is PriceRow => !!row);
   const gap = comparisonGap(rows, to);
   const canShare = rows.length === 2;
+  const sameFeeCurrency = (rows[0]?.feeCurrency ?? from) === (rows[1]?.feeCurrency ?? from);
   const named = rows.map(r => providerIdentity(r.providerSlug));
   const compareDetails = (withPair: boolean) => {
     const known = withPair && named.every(slug => props.providers.some(p => p.value === slug));
@@ -177,7 +178,7 @@ export function ProviderWorkspace(props: BoardProps) {
       <RouteComparisonBoard {...advanced} />
     </> : <>
       <header className={s.title}><h1>Compare providers</h1>{shareButton}</header>
-      <div className={s.tabs}><CompareTypeTabs type="providers" /></div>
+      <CompareTypeTabs type="providers" />
       <QuoteControls input={input} update={update} busy={busy} refresh={refresh} />
       <div className={s.status}>
         {data?.generatedAt && <span><Clock3 size={14} /> Checked {new Date(data.generatedAt).toLocaleTimeString("en-US", {hour:"numeric",minute:"2-digit"})}</span>}
@@ -190,49 +191,40 @@ export function ProviderWorkspace(props: BoardProps) {
         {selection.some((slug, i) => slug && !preferred[i]) &&
           <p className={s.substitution} role="status">A selected provider has no price for this route. Showing available providers.</p>}
         <div className={s.grid} style={{ "--columns": rows.length } as React.CSSProperties}>
-          <div className={s.brands}>
-            <span>Provider</span>
-            {rows.map((row, index) => {
+          <ComparisonSummary
+            context={<><Flag round size={18} code={CURRENCY_HOME_COUNTRY[from]!}/>{formatCurrencyMoney(Number(amount), from)} {from} <ArrowRight size={16}/><Flag round size={18} code={CURRENCY_HOME_COUNTRY[to]!}/>{to}</>}
+            headline={gap?.winner != null ? <><em>{gap.amount}</em> more with {rows[gap.winner]!.providerName}</> : gap ? "Same estimated payout" : "Estimated payout"}
+            detail={gap?.winner != null && sameFeeCurrency && rows[0]!.rate && rows[0]!.rate === rows[1]!.rate && (rows[gap.winner]!.feeAmount ?? Infinity) < (rows[1-gap.winner]!.feeAmount ?? 0)
+              ? "Lower fee, same exchange rate." : undefined}
+            cards={rows.map((row, index) => {
               const options = choices.filter(r => r === row || !rows.includes(r));
-              return <RouteOptionPicker key={index} label={index ? "Second provider" : "First provider"}
-                value={row.providerSlug} placeholder="Top available provider" showCode={false} menuWidth={290}
-                options={options.map(r => ({ value: r.providerSlug, label: r.providerName }))}
-                renderMark={slug => {
-                  const item = options.find(r => r.providerSlug === slug)!;
-                  return <ProviderLogo slug={slug} name={item.providerName} src={item.logoUrl} size={25} />;
-                }}
-                onChange={value => {
-                  const pair: Pair = [named[0]!, named[1] ?? ""];
-                  pair[index] = providerIdentity(value);
-                  setSelection(pair);
-                }} />;
-            })}
-          </div>
-          <div className={s.payout}>
-            <span>Recipient gets<small>Estimated payout</small></span>
-            {rows.map((row, index) => <div key={row.providerSlug}>
-              <strong>{formatCurrencyMoney(row.recipientAmount!, to)}</strong>
-              {gap?.winner === index && <span className={s.gain}>↑ {gap.amount} more</span>}
-            </div>)}
-          </div>
-          {gap && <p className={s.mobileGain}>{gap.winner == null ? "Same estimated payout" : `↑ ${rows[gap.winner]!.providerName} pays ${gap.amount} more`}</p>}
-          <Metric label="Transfer fee" rows={rows} render={row => row.feeAmount == null && !row.feeBreakdown ? "Confirm fee" : formatFeeAmountCell(row, from)} />
+              return {
+                label: "Recipient gets", value: formatCurrencyMoney(row.recipientAmount!, to), winner: gap?.winner === index,
+                name: <RouteOptionPicker key={index} label={index ? "Second provider" : "First provider"}
+                  value={row.providerSlug} placeholder="Top available provider" showCode={false} menuWidth={290}
+                  options={options.map(r => ({ value: r.providerSlug, label: r.providerName }))}
+                  renderMark={slug => {
+                    const item = options.find(r => r.providerSlug === slug)!;
+                    return <ProviderLogo slug={slug} name={item.providerName} src={item.logoUrl} size={25} />;
+                  }}
+                  onChange={value => {
+                    const pair: Pair = [named[0]!, named[1] ?? ""];
+                    pair[index] = providerIdentity(value);
+                    setSelection(pair);
+                  }} />
+              };
+            })} />
+          <Metric score={row => sameFeeCurrency ? row.feeAmount : null} label="Transfer fee" rows={rows} render={row => row.feeAmount == null && !row.feeBreakdown ? "Confirm fee" : formatFeeAmountCell(row, from)} />
           <Metric label="Exchange rate" rows={rows} render={row => row.rate ? formatCurrencyRate(row.rate, to) : "Confirm rate"} />
-          <Metric label="Total cost" rows={rows} render={row => {
+          <Metric score={row => effectiveCostPct(row, Number(amount), data?.reference?.rate)} label="Total cost" rows={rows} render={row => {
             const cost = effectiveCostPct(row, Number(amount), data?.reference?.rate);
             return completePrice(row) && Number.isFinite(cost) ? cost.toFixed(2) + "%" : "Unconfirmed";
           }} />
-          <Metric label="Delivery" rows={rows} render={row => row.delivery ? <span title={row.delivery}>{shortApproxDelivery(row.delivery)}</span> : row.profileAssessment?.payment?.delivery?.label} />
+          <Metric score={row => deliveryMinutes(row.delivery)} label="Delivery" rows={rows} render={row => row.delivery ? <span title={row.delivery}>{shortApproxDelivery(row.delivery)}</span> : row.profileAssessment?.payment?.delivery?.label} />
           <Metric label="Payment method" rows={rows} render={row => row.fundingLabel || row.paymentMethods?.length ? paymentMethodLabel(row) : "Confirm with provider"} />
           {to === "INR" && <Metric label="Remittance proof" rows={rows} render={row => row.profileAssessment?.payment?.receipt?.label ?? row.receipt} />}
-          <Metric label="Price source" rows={rows} render={row => row.source.url ? <a href={row.source.url} target="_blank" rel="noreferrer">{priceLabel(row)} ↗</a> : priceLabel(row)} />
-          <div className={s.actions}>
-            <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>KYC &amp; limits <ChevronDown size={15} /></button>
-            {rows.map(row => {
-              const href = goHref(row.providerSlug, { from, to, amount: Number(amount) }) ?? row.source.url;
-              return href ? <a key={row.providerSlug} href={href} target="_blank" rel="noreferrer">Visit {row.providerName} <ArrowUpRight size={15} /></a> : <span key={row.providerSlug}>No link available</span>;
-            })}
-          </div>
+          <Metric label="Price source" rows={rows} render={row => row.source.url ? <a href={row.source.url} target="_blank" rel="noreferrer">{priceLabel(row)}{"\u00a0↗"}</a> : priceLabel(row)} />
+          <button className={s.disclose} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}><ShieldCheck size={18}/>KYC &amp; limits <ChevronDown size={16} /></button>
           {expanded && <>
             <Metric label="Documents" rows={rows} render={row => row.profileAssessment?.documents.join(" ")} />
             <Metric label="Transfer limits" rows={rows} render={row => row.profileAssessment?.limits} />
@@ -261,6 +253,8 @@ export function ProviderWorkspace(props: BoardProps) {
   </section>;
 }
 
-function Metric({ rows, label, render }: { rows: PriceRow[]; label: string; render: (row: PriceRow) => React.ReactNode }) {
-  return <div className={s.metric}><span>{label}</span>{rows.map(row => <div key={row.providerSlug}>{render(row) || "Check with provider"}</div>)}</div>;
+function Metric({ rows, label, render, score }: { rows: PriceRow[]; label: string; render: (row: PriceRow) => React.ReactNode; score?: (row: PriceRow) => number | null | undefined }) {
+  const [a,b] = score && rows.every(completePrice) ? rows.map(score) : [];
+  const best = a != null && b != null && Number.isFinite(a) && Number.isFinite(b) && a !== b ? (a < b ? 0 : 1) : undefined;
+  return <ComparisonRow label={label} best={best} values={rows.map(row => render(row) || "Check with provider")} />;
 }
