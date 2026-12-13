@@ -2,106 +2,152 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, X } from "lucide-react";
-import { SceneActiveContext } from "./why-visuals";
-import styles from "./why-story.module.css";
+import { ArrowRight, Pause, Play } from "lucide-react";
+import { CompareVisual, ProductMark } from "./why-visuals";
+import s from "./why-story.module.css";
 
-export interface StoryChapter {
-  id: string;
-  label: string;
-  title: string;
-  /** The problem, and what changes with Railor. */
-  without: string;
-  withRailor: string;
-  /** The picture already shows both sides, so a phone card does not repeat them in words. */
-  drawn?: boolean;
-  cta: { label: string; href: string };
-  visual: React.ReactNode;
-}
+const products = [
+  {
+    id: "comparison", label: "Railor Comparison", title: "See what actually arrives.",
+    body: "Compare providers side by side. Check fees, exchange rates and delivery times for your transfer.",
+    action: "Compare providers", href: "/app/compare",
+  },
+  {
+    id: "metabolic", label: "Metabolic AI", title: "Ask a cross-border question.",
+    body: "Metabolic checks prices, provider documents and customer reports in parallel. Follow the sources behind its answer.",
+    action: "Explore Metabolic", href: "/business#metabolic", status: "Coming soon",
+  },
+  {
+    id: "sunday", label: "Sunday", title: "Track your competition.",
+    body: "Follow the markets your fintech serves. Sunday flags changes in competitor pricing and shows where your offer stands.",
+    action: "Request access", href: "/app/sunday", status: "Invite only",
+  },
+  {
+    id: "pay", label: "Railor Pay", title: "Get paid in stablecoins.",
+    body: "Send a payment link or add checkout to your app. Customers pay from their wallet and your order updates on confirmation.",
+    action: "Visit Railor Pay", href: "https://pay.railor.xyz",
+  },
+  {
+    id: "invoice", label: "Invoice Checking", title: "Check your invoice route.",
+    body: "Upload your invoice, review the details and compare receiving routes by payout, fees and delivery time.",
+    action: "Check an invoice", href: "/app/freelancer",
+  },
+] as const;
+const count = products.length;
 
-function Sides({ chapter }: { chapter: StoryChapter }) {
-  return (
-    <ul className={styles.sides}>
-      <li><X aria-hidden /><span><b>Without Railor</b>{chapter.without}</span></li>
-      <li data-with><Check aria-hidden /><span><b>With Railor</b>{chapter.withRailor}</span></li>
-    </ul>
-  );
-}
 
-/**
- * Why Railor as a pinned story (Opendue's "Use Due to collect / hold / pay"):
- * on a wide screen the section holds still while you scroll, the chapter list
- * on the left lights up one word at a time and the picture on the right changes
- * with it. On a phone each chapter is its own card, in order.
- */
-export function WhyStory({ chapters }: { chapters: StoryChapter[] }) {
-  const [active, setActive] = useState(0);
-  const track = useRef<HTMLDivElement>(null);
+export function WhyStory({ signedIn }: { signedIn: boolean }) {
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [reduced, setReduced] = useState(false);
+  const [still, setStill] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const film = useRef<HTMLVideoElement>(null);
+  const section = useRef<HTMLDivElement>(null);
+  const touch = useRef<[number, number] | null>(null);
+  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const product = products[index]!;
+  const playing = visible && !paused && !reduced;
+  const video = product.id !== "comparison" && !reduced && !still && !failed;
 
   useEffect(() => {
-    const element = track.current;
-    if (!element) return;
-    let frame = 0;
-    const paint = () => {
-      frame = 0;
-      const box = element.getBoundingClientRect();
-      const travel = box.height - window.innerHeight;
-      if (travel <= 0) return;
-      const progress = Math.min(0.999, Math.max(0, -box.top / travel));
-      setActive(Math.floor(progress * chapters.length));
+    setStill(Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData));
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    let inView = false;
+    const sync = () => {
+      setVisible(inView && !document.hidden);
+      setReduced(motion.matches);
     };
-    const onScroll = () => { if (!frame) frame = requestAnimationFrame(paint); };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    paint();
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = (entry?.intersectionRatio ?? 0) >= 0.25;
+      sync();
+    }, { threshold: [0, 0.25] });
+    sync();
+    observer.observe(section.current!);
+    document.addEventListener("visibilitychange", sync);
+    motion.addEventListener("change", sync);
     return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (frame) cancelAnimationFrame(frame);
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+      motion.removeEventListener("change", sync);
     };
-  }, [chapters.length]);
+  }, []);
 
-  const chapter = chapters[active]!;
+  useEffect(() => {
+    const element = film.current;
+    if (!element || !video || !playing) return;
+    let active = true;
+    void element.play().catch(() => { if (active) setFailed(true); });
+    return () => { active = false; element.pause(); };
+  }, [index, video, playing]);
+
+  function select(i: number) {
+    if (i === index) return;
+    setFailed(false);
+    setIndex(i);
+  }
+  const href = !signedIn && product.href.startsWith("/app/")
+    ? "/login?intent=start&next=" + encodeURIComponent(product.href) : product.href;
   return (
-    <>
-      <div ref={track} className={styles.track} style={{ "--chapters": chapters.length } as React.CSSProperties}>
-        <div className={styles.stage}>
-          <div className={styles.copy}>
-            <ol className={styles.words} aria-label="What Railor does">
-              {chapters.map((item, index) => (
-                <li key={item.id} data-active={index === active || undefined} data-past={index < active || undefined}>{item.label}</li>
-              ))}
-            </ol>
-            <div className={styles.detail} key={chapter.id}>
-              <h3>{chapter.title}</h3>
-              <Sides chapter={chapter} />
-              <Link href={chapter.cta.href} className={`${styles.cta} press`}>{chapter.cta.label}<ArrowRight size={16} aria-hidden /></Link>
-            </div>
+    <div ref={section} className={s.story} data-playing={playing} data-paused={paused} data-product={product.id}>
+      <div className={s.menu}>
+        <h2 id="why-title">Railor products</h2>
+        <div role="tablist" aria-labelledby="why-title" className={s.tabs}>
+          {products.map((item, i) => (
+            <button key={item.id} type="button" ref={el => { buttons.current[i] = el; }}
+              role="tab" aria-selected={index === i} id={"product-" + item.id}
+              aria-controls="product-demo" tabIndex={index === i ? 0 : -1}
+              onClick={() => select(i)}
+              onKeyDown={event => {
+                const destinations: Record<string, number> = {
+                  ArrowLeft: (i + count - 1) % count, ArrowUp: (i + count - 1) % count, ArrowRight: (i + 1) % count,
+                  ArrowDown: (i + 1) % count, Home: 0, End: count - 1,
+                };
+                const next = destinations[event.key];
+                if (next === undefined) return;
+                event.preventDefault();
+                select(next);
+                buttons.current[next]?.focus();
+              }}>
+              <ProductMark id={item.id} />{item.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className={s.panel} role="tabpanel" id="product-demo" aria-labelledby={"product-" + product.id}
+        onFocus={event => { if (event.target instanceof HTMLAnchorElement) setPaused(true); }}>
+        <div className={s.picture}
+          onTouchStart={event => { const t = event.touches[0]; touch.current = t ? [t.clientX, t.clientY] : null; }}
+          onTouchEnd={event => {
+            const end = event.changedTouches[0];
+            if (!end || !touch.current) return;
+            const dx = end.clientX - touch.current[0];
+            if (Math.abs(dx) > Math.max(45, Math.abs(end.clientY - touch.current[1]) * 1.5)) select((index + (dx > 0 ? count - 1 : 1)) % count);
+            touch.current = null;
+          }}>
+          <div key={product.id} className={s.scene} aria-hidden>
+            {product.id === "comparison" ? <CompareVisual /> : video ? (
+              <video ref={film} muted playsInline preload="none" poster={`/video/products/${product.id}.jpg`}
+                src={`/video/products/${product.id}.mp4`}
+                onEnded={() => select((index + 1) % count)}
+                onError={() => setFailed(true)} />
+            ) : <img src={`/video/products/${product.id}.jpg`} alt="" />}
           </div>
-          <div className={styles.pictures}>
-            {chapters.map((item, index) => (
-              <div key={item.id} className={styles.picture} data-active={index === active || undefined} aria-hidden={index !== active}>
-                <SceneActiveContext.Provider value={index === active}>{item.visual}</SceneActiveContext.Provider>
-              </div>
-            ))}
-          </div>
-          <div className={styles.progress} aria-hidden>
-            {chapters.map((item, index) => <span key={item.id} data-on={index <= active || undefined} />)}
+          <span className={s.caption}>0{index + 1} / 05 &nbsp; · &nbsp; Example</span>
+          {!reduced && <button type="button" className={s.play} aria-label={paused ? "Play product tour" : "Pause product tour"}
+            onClick={() => setPaused(value => !value)}>{paused ? <Play /> : <Pause />}</button>}
+          {!video && <span key={"progress-" + product.id} className={s.progress} aria-hidden
+            onAnimationIteration={() => { if (playing) select((index + 1) % count); }} />}
+        </div>
+        <div className={s.copy}>
+          <h3>{product.title}</h3>
+          <p>{product.body}</p>
+          <div><Link href={href} prefetch={false}>{product.action} <ArrowRight size={17} aria-hidden /></Link>
+            {"status" in product && <small>{product.status}</small>}
           </div>
         </div>
       </div>
-
-      <div className={styles.cards}>
-        {chapters.map((item) => (
-          <article key={item.id} className={styles.card} aria-labelledby={`why-${item.id}`} data-home-reveal>
-            <p className={styles.cardLabel}>{item.label}</p>
-            <h3 id={`why-${item.id}`}>{item.title}</h3>
-            {item.drawn ? null : <Sides chapter={item} />}
-            <div className={styles.cardPicture}>{item.visual}</div>
-            <Link href={item.cta.href} className={`${styles.cta} press`}>{item.cta.label}<ArrowRight size={16} aria-hidden /></Link>
-          </article>
-        ))}
-      </div>
-    </>
+    </div>
   );
 }

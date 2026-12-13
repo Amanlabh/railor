@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { ArrowRight, BellRing, Check, Code2, FileSpreadsheet, FileText, MessagesSquare, ReceiptText, Scale, Search, TrendingUp, type LucideIcon } from "lucide-react";
 import { Flag } from "@railor/ui";
-import { MetabolicLogo } from "../../app/ask/metabolic-visuals";
-import { SundayLogo } from "../../app/ask/agent-identity";
+import { MetabolicLogo } from "../../app/ask/metabolic-logo";
+import { SundayLogo } from "../../app/ask/sunday-logo";
 import { ProviderLogo } from "../../app/provider-logo";
 import { LoopOnView } from "../home/loop-on-view";
 import home from "../home/home.module.css";

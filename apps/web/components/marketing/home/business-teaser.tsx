@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { MetabolicLogo } from "../../app/ask/metabolic-visuals";
-import { SundayLogo } from "../../app/ask/agent-identity";
+import { MetabolicLogo } from "../../app/ask/metabolic-logo";
+import { SundayLogo } from "../../app/ask/sunday-logo";
 import { RailorMark } from "../../brand";
 import business from "../business/business.module.css";
 import { LoopOnView } from "./loop-on-view";
