@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ArrowLeftRight, ArrowDownRight, ArrowUpRight, ChartNoAxesColumn, Check, ChevronDown, ChevronRight, Clock3, Globe2, House, LayoutGrid, ReceiptText, Star, UserRound, Wallet, X } from "lucide-react";
+import { ArrowLeftRight, ArrowUpRightFromSquare, CodeXml, ArrowDownRight, ArrowUpRight, ChartNoAxesColumn, Check, ChevronDown, ChevronRight, Clock3, Globe2, House, LayoutGrid, ReceiptText, Star, UserRound, Wallet, X } from "lucide-react";
 import { currencyFlagCode, Flag } from "@railor/ui";
 import type { DashboardData } from "../../../lib/dashboard";
 import type { RateHistory } from "../../../lib/rate-history";
@@ -74,46 +74,50 @@ function RateChart({ pair, rates }: { pair: Pair; rates?: Props["rates"] }) {
     const pos = (clientX - box.left) / box.width * 360;
     setCursor(samples.reduce((best, p, i) => Math.abs(x(p) - pos) < Math.abs(x(samples[best]!) - pos) ? i : best, 0));
   }
+  const rate = point ? price(point.rate, to, point.rate < .1 ? 6 : 4) : "";
   const Trend = delta < 0 ? ArrowDownRight : ArrowUpRight;
   return <section aria-label="Mid-market exchange rate">
     {point && first && last ? <>
-      <div className={s.rate}>{price(point.rate, to, point.rate < .1 ? 6 : 4)}</div>
+      <div className={s.rate} data-long={rate.length > 9}>{rate}</div>
       <div className={s.delta}>
         {samples.length > 1 && <strong data-down={delta < 0}>{delta !== 0 && <Trend size={17} />}{Math.abs(delta).toFixed(2)}%</strong>}
         {cursor !== null ? quoteDate(point.date) : first.date === last.date ? quoteDate(last.date) : quoteDate(first.date) + " – " + quoteDate(last.date)}
-        <span>Mid-market</span>
       </div>
-      {samples.length > 1 ? <svg className={s.chart} viewBox="0 0 360 132" preserveAspectRatio="none"
-        role="slider" tabIndex={0} aria-label={from + " to " + to + " daily reference rate"} aria-valuemin={0}
-        aria-valuemax={samples.length - 1} aria-valuenow={cursor ?? samples.length - 1}
-        aria-valuetext={quoteDate(point.date) + ", " + point.rate + " " + to}
-        onKeyDown={e => {
-          if (e.key === "Escape" || e.key === "End") setCursor(null);
-          else if (e.key === "Home") setCursor(0);
-          else if (e.key === "ArrowLeft" || e.key === "ArrowRight") setCursor(Math.max(0, Math.min(samples.length - 1, (cursor ?? samples.length - 1) + (e.key === "ArrowLeft" ? -1 : 1))));
-          else return;
-          e.preventDefault();
-        }} onBlur={() => setCursor(null)}
-        onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); scrub(e.currentTarget, e.clientX); }}
-        onPointerMove={e => scrub(e.currentTarget, e.clientX)}
-        onPointerLeave={() => setCursor(null)} onLostPointerCapture={() => setCursor(null)}>
-        <defs><linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
-          <stop stopColor="currentColor" stopOpacity=".34"/><stop offset="1" stopColor="currentColor" stopOpacity="0"/>
-        </linearGradient></defs>
-        <path d="M0 65 H360" stroke="#ffffff30" strokeDasharray="4 5"/>
-        <g key={days} className={s.trace}>
-          <path d={"M" + line + " L354 132 H6 Z"} fill={"url(#" + gradient + ")"}/>
-          <path d={"M" + line} stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" fill="none"/>
-        </g>
-        {cursor !== null && <path d={"M" + x(point) + " 0 v132"} stroke="#ffffff70" strokeDasharray="3 2"/>}
-        <circle cx={x(point)} cy={y(point)} r="5" fill="currentColor"/>
-      </svg> : <p className={s.empty}>One published rate in this period.</p>}
-    </> : <div className={s.empty} role="status">{history === undefined ? "Loading rates…" : <>
+      {samples.length > 1 ? <div className={s.plot}>
+        <svg className={s.chart} viewBox="0 0 360 132" preserveAspectRatio="none"
+          role="slider" tabIndex={0} aria-label={from + " to " + to + " daily reference rate"} aria-valuemin={0}
+          aria-valuemax={samples.length - 1} aria-valuenow={cursor ?? samples.length - 1}
+          aria-valuetext={quoteDate(point.date) + ", " + point.rate + " " + to}
+          onKeyDown={e => {
+            if (e.key === "Escape" || e.key === "End") setCursor(null);
+            else if (e.key === "Home") setCursor(0);
+            else if (e.key === "ArrowLeft" || e.key === "ArrowRight") setCursor(Math.max(0, Math.min(samples.length - 1, (cursor ?? samples.length - 1) + (e.key === "ArrowLeft" ? -1 : 1))));
+            else return;
+            e.preventDefault();
+          }} onBlur={() => setCursor(null)}
+          onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); scrub(e.currentTarget, e.clientX); }}
+          onPointerMove={e => scrub(e.currentTarget, e.clientX)}
+          onPointerLeave={() => setCursor(null)} onLostPointerCapture={() => setCursor(null)}>
+          <defs><linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
+            <stop stopColor="currentColor" stopOpacity=".22"/><stop offset="1" stopColor="currentColor" stopOpacity="0"/>
+          </linearGradient></defs>
+          <path d="M0 14 H360 M0 63 H360 M0 112 H360" stroke="#e8dfd9" strokeDasharray="3 4"/>
+          <g key={days} className={s.trace}>
+            <path d={"M" + line + " L354 132 H6 Z"} fill={"url(#" + gradient + ")"}/>
+            <path d={"M" + line} stroke="currentColor" strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" fill="none"/>
+          </g>
+          {cursor !== null && <path d={"M" + x(point) + " 0 v132"} stroke="#a56041" strokeDasharray="3 2"/>}
+        </svg>
+        <i className={s.marker} style={{ left: 100 * x(point) / 360 + "%", top: 100 * y(point) / 132 + "%" }}/>
+      </div> : <p className={s.empty}>One published rate in this period.</p>}
+    </> : <div className={s.pending} role="status">{history === undefined ? "Loading rates…" : <>
       No rates available for this period. <button onClick={() => { setHistory(undefined); setRetry(retry + 1); }}>Retry</button>
     </>}</div>}
     <div className={s.ranges} role="group" aria-label="Chart period">
       {periods.map(([n, label]) => <button key={n} aria-pressed={days === n} onClick={() => { setDays(n); setCursor(null); }}>{label}</button>)}
-      {history?.source && <span title={history.note}>{history.source}</span>}
+      {history?.source && <a href={history.sourceUrl} target="_blank" rel="noopener noreferrer" title={history.source} aria-label={"Mid-market rate. " + history.source + ". " + history.note}>
+        Mid-market rate <ArrowUpRightFromSquare size={12}/>
+      </a>}
     </div>
   </section>;
 }
@@ -127,7 +131,10 @@ function subscribe(onChange: () => void) {
 
 export function MobileHome({ children, ...props }: Props & { children?: ReactNode }) {
   const visible = useSyncExternalStore(subscribe, () => mobile().matches, () => false);
-  return visible ? <HomeContent {...props} /> : children;
+  return visible ? <HomeContent {...props} /> : <>
+    <div className={s.placeholder} role="status" aria-label="Loading dashboard"><i/><i/><i/></div>
+    {children}
+  </>;
 }
 
 function HomeContent({ pairs, rates, data, needs, wallet, api, company }: Props) {
@@ -146,17 +153,19 @@ function HomeContent({ pairs, rates, data, needs, wallet, api, company }: Props)
   const current = keyOf(pair);
   return <div className={s.home}>
     <h1 className="sr-only">Railor dashboard</h1>
-    <div className={s.pair}>
-      <button onClick={() => openSheet(false)} aria-haspopup="dialog">
-        <PairFlags {...pair} />{pair.from} / {pair.to}<ChevronDown size={19}/>
-      </button>
-      <button aria-pressed={pinned === current} aria-label="Pin as default on this device" onClick={() => {
-        const next = pinned === current ? "" : current;
-        setPinned(next);
-        try { localStorage.setItem("railor:home:pair", next); } catch { /* Keep selection for this visit. */ }
-      }}><Star size={23} fill={pinned === current ? "currentColor" : "none"}/></button>
+    <div className={s.hero}>
+      <div className={s.pair}>
+        <button onClick={() => openSheet(false)} aria-haspopup="dialog">
+          <PairFlags {...pair} />{pair.from} / {pair.to}<ChevronDown size={19}/>
+        </button>
+        <button aria-pressed={pinned === current} aria-label="Pin as default on this device" onClick={() => {
+          const next = pinned === current ? "" : current;
+          setPinned(next);
+          try { localStorage.setItem("railor:home:pair", next); } catch { /* Keep selection for this visit. */ }
+        }}><Star size={23} fill={pinned === current ? "currentColor" : "none"}/></button>
+      </div>
+      <RateChart key={current} pair={pair} rates={current === keyOf(pairs[0]!) ? rates : undefined}/>
     </div>
-    <RateChart key={current} pair={pair} rates={current === keyOf(pairs[0]!) ? rates : undefined}/>
     <div className={s.actions}>
       <Link href={"/app/prices?" + new URLSearchParams(pair)}><span><ArrowLeftRight/></span>Compare</Link>
       <Link href="/app/freelancer"><span><ReceiptText/></span>Invoice</Link>
@@ -166,30 +175,36 @@ function HomeContent({ pairs, rates, data, needs, wallet, api, company }: Props)
     <section className={s.week}>
       <h2>Last 7 days</h2>
       <div className={s.stats}>
-        <div>Extra found<strong>{data.extra ? price(data.extra.amount, data.extra.currency, 0) : "—"}</strong></div>
-        <div>Price checks<strong>{data.checks.value.toLocaleString("en-US")}</strong></div>
-        <div className={s.bars} role="img" aria-label={data.daily.map(d => d.day + ": " + d.checks + " checks").join(", ")}>
-          {data.daily.map(d => <i key={d.day} style={{ height: Math.max(4, d.checks / peak * 100) + "%", opacity: d.checks ? 1 : .2 }}/>)}
+        <div>Extra found<strong>{data.extra ? price(data.extra.amount, data.extra.currency, 0) : "—"}</strong>
+          <small>{data.extra ? "Best vs. median quote" : "No comparable quotes"}</small>
+        </div>
+        <div>Price checks
+          <div className={s.volume}>
+            <strong>{data.checks.value.toLocaleString("en-US")}</strong>
+            <div className={s.bars} role="img" aria-label={data.daily.map(d => d.day + ": " + d.checks + " checks").join(", ")}>
+              {data.daily.map(d => <i key={d.day} style={{ height: Math.max(4, d.checks / peak * 100) + "%", opacity: d.checks ? 1 : .2 }}/>)}
+            </div>
+          </div>
         </div>
       </div>
     </section>
     <section className={s.activity}>
       <div className={s.sectionTitle}><h2>Recent activity</h2><Link href="/app/payments">See all</Link></div>
       {data.timeline.slice(0, 4).map(item => <Link className={s.event} key={item.id} href={item.href}>
-        {item.providerSlug ? <ProviderLogo slug={item.providerSlug} name={item.providerName ?? item.title} size={40}/> : <Clock3 size={23}/>}
+        {item.providerSlug ? <ProviderLogo slug={item.providerSlug} name={item.providerName ?? item.title} size={36}/> : <Clock3 size={22}/>}
         <span><strong>{item.payout && item.providerName ? item.providerName : item.title}</strong>
           <small>{item.payout && item.providerName ? item.title.replace(/^Compared /, "") + " · Quote" : item.detail}</small></span>
         <span>{item.payout && <strong>{price(item.payout.value, item.payout.currency)}</strong>}
           <small>{new Date(item.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small></span>
       </Link>)}
-      {!data.timeline.length && <Link className={s.event} href="/app/prices">Compare your first transfer <ChevronRight size={17}/></Link>}
+      {!data.timeline.length && <Link className={s.start} href="/app/prices">Compare your first transfer <ChevronRight size={17}/></Link>}
     </section>
     {!!needs.length && <section className={s.tasks}><h2>Next steps</h2>
       {needs.map(item => <Link key={item.id} href={item.href}>{item.title}<ChevronRight size={16}/></Link>)}
     </section>}
     <div className={s.resources}>
       <Link href="/app/wallet"><Wallet size={18}/> Wallet {wallet !== null && price(wallet/100, "USD")}</Link>
-      <Link href="/app/developers">API calls {api}</Link>
+      <Link href="/app/developers"><CodeXml size={18}/>API calls {api}</Link>
     </div>
     <dialog className={s.sheet} aria-label={tools ? "More tools" : "Choose a currency pair"} ref={dialog}
       onClick={e => { if (e.target === e.currentTarget) dialog.current?.close(); }}>
@@ -197,7 +212,7 @@ function HomeContent({ pairs, rates, data, needs, wallet, api, company }: Props)
         <header><h2>{tools ? "More tools" : "Currency pair"}</h2><button onClick={() => dialog.current?.close()} aria-label="Close"><X size={20}/></button></header>
         {tools ? [["Saved routes","saved"],["Compare providers","compare"],["Provider directory","directory"],...(company ? [["Payment audit","audit"]] : []),["Payroll pricing","payroll"],["Provider changes","changes"],["Developers","developers"]].map(([name,path]) =>
           <Link key={path} href={"/app/" + path} onClick={() => dialog.current?.close()}>{name}<ChevronRight size={17}/></Link>) :
-          pairs.map(p => <button key={keyOf(p)} onClick={() => { setPair(p); dialog.current?.close(); }}>
+          pairs.map(p => <button aria-pressed={keyOf(p) === current} key={keyOf(p)} onClick={() => { setPair(p); dialog.current?.close(); }}>
             <PairFlags {...p}/>{p.from} / {p.to}{keyOf(p) === current && <Check size={18}/>}
           </button>)}
       </div>

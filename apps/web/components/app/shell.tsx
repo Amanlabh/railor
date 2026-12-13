@@ -480,7 +480,7 @@ export function AppShell({
         ) : null}
         {pathname === "/app" && <div className={homeStyles.top}>
           <button type="button" onClick={() => setMobileOpen(true)} aria-label="Open menu" aria-expanded={mobileOpen} aria-controls="workspace-navigation">
-            <RailorLogo tone="light" height={31} /><ChevronDown size={17} />
+            <RailorLogo height={29} priority /><ChevronDown size={17} />
           </button>
           <Link href="/app/changes" aria-label="Provider changes"><Bell size={22} /></Link>
           <Link href="/app/settings" aria-label="Account settings"><UserAvatar src={userAvatar} name={userName} email={userEmail} size={36} /></Link>
