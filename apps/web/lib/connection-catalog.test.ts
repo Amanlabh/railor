@@ -21,15 +21,15 @@ describe("public-pricing connection directory", () => {
 
   it("routes estimate aliases to their own provider and preserves it through sign-in", () => {
     expect(connectionProviderSlug("market:instarem")).toBe("instarem");
-    expect(providerConnectionPath("market:instarem")).toBe("/app/settings/connections?provider=instarem");
+    expect(providerConnectionPath("market:instarem")).toBe("/app/connectors?provider=instarem");
     const login = new URL(providerConnectionPath("market:bnp", "public"), "https://railor.dev");
     expect(login.pathname).toBe("/login");
-    expect(login.searchParams.get("next")).toBe("/app/settings/connections?provider=bnp");
+    expect(login.searchParams.get("next")).toBe("/app/connectors?provider=bnp");
   });
 
   it("encodes URL input as a query value instead of a redirect or path", () => {
     const url = new URL(providerConnectionPath("//other.test/a?x=1&next=evil"), "https://railor.dev");
-    expect(url.pathname).toBe("/app/settings/connections");
+    expect(url.pathname).toBe("/app/connectors");
     expect(url.origin).toBe("https://railor.dev");
     expect([...url.searchParams.keys()]).toEqual(["provider"]);
   });

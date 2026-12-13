@@ -1753,7 +1753,7 @@ function buildUseCaseCards(
       description: acc.hasConnectedAdapter
         ? `Railor includes a built-in connector adapter for ${name}. Bring your own credentials to retrieve account-specific quotes.`
         : `${name} publishes developer APIs${acc.hasSandbox ? " with a sandbox environment" : ""}. Review recorded rail coverage and compliance sources before onboarding.`,
-      compareHref: acc.hasConnectedAdapter ? "/app/settings/connections" : "/app/connectors",
+      compareHref: "/app/connectors",
       compareLabel: acc.hasConnectedAdapter ? "Open connections" : "View connectors",
     });
   }

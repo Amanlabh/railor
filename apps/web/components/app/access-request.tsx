@@ -54,7 +54,7 @@ export function AccessRequestButton({ provider, providerName = provider, feature
             : `${providerName} account connection is not available in Railor yet. Register interest to help us prioritize provider access and integration work. An official partnership is not confirmed by this request.`
           : "Direct execution is in private beta. An allowed policy decision is separate from a transfer. Transfers through connected providers are being rolled out; this request does not initiate one."}</p>
         {saved ? <div className="access-success"><Check size={18} /><span>Access requested · no transfer initiated</span></div> : <>
-          {connection && supportsCredentials ? <Link href="/app/settings/connections" onClick={() => setOpen(false)} className="access-credentials">Use API credentials <ArrowUpRight size={16} /></Link> : null}
+          {connection && supportsCredentials ? <Link href="/app/connectors" onClick={() => setOpen(false)} className="access-credentials">Use API credentials <ArrowUpRight size={16} /></Link> : null}
           <form onSubmit={submit} className="mt-6 space-y-3"><label className="block text-xs font-semibold text-[var(--color-ink-soft)]" htmlFor={`${titleId}-email`}>{connection ? "Contact email" : "Work email"}</label>
             <div className="access-email"><Mail size={16} aria-hidden /><input id={`${titleId}-email`} type="email" autoComplete="email" required maxLength={320} value={email} aria-invalid={Boolean(error)} aria-describedby={error ? `${titleId}-error` : undefined} onChange={(event) => { setEmail(event.target.value); setError(""); }} placeholder="you@company.com" /></div>
             {error ? <p id={`${titleId}-error`} role="alert" className="text-xs text-[var(--color-bad)]">{error}</p> : null}

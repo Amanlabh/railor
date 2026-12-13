@@ -23,7 +23,7 @@ export async function connectProviderAction(providerId: string, credentials: Rec
   const creds = Credentials.safeParse(credentials);
   if (!env.success || !creds.success || !z.string().uuid().safeParse(providerId).success) return { ok: false as const, detail: "Invalid request." };
   const result = await connectProvider(who.organizationId, providerId, creds.data, env.data);
-  revalidatePath("/app/settings/connections");
+  revalidatePath("/app/connectors");
   return result;
 }
 
@@ -31,7 +31,7 @@ export async function retestConnectionAction(connectionId: string) {
   const who = await manager();
   if ("error" in who) return { ok: false as const, detail: who.error };
   const result = await retestConnection(who.organizationId, connectionId);
-  revalidatePath("/app/settings/connections");
+  revalidatePath("/app/connectors");
   return result;
 }
 
@@ -39,6 +39,6 @@ export async function disconnectProviderAction(providerId: string, environment?:
   const who = await manager();
   if ("error" in who) return { ok: false as const };
   await disconnectProvider(who.organizationId, providerId, environment ? Env.parse(environment) : undefined);
-  revalidatePath("/app/settings/connections");
+  revalidatePath("/app/connectors");
   return { ok: true as const };
 }

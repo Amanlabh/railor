@@ -3,8 +3,6 @@
 .mark { display: grid; flex: none; place-items: center; width: 48px; height: 48px; border-radius: 15px; background: color-mix(in srgb, var(--color-orange) 12%, var(--color-surface)); color: var(--color-orange-deep); }
 .header h1 { font-size: clamp(27px, 3vw, 36px); font-weight: 660; letter-spacing: -.04em; line-height: 1.1; }
 .header p { margin-top: 4px; color: var(--color-muted); font-size: 14px; }
-.header a { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; margin-inline-start: auto; padding: 0 14px; border: 1px solid var(--color-line); border-radius: 99px; background: var(--color-surface); font-size: 13px; font-weight: 600; }
-.header a:hover { border-color: var(--color-line-strong); }
 .card { overflow: hidden; border: 1px solid var(--color-line); border-radius: 20px; background: var(--color-surface); }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; justify-content: space-between; padding: 14px 18px; color: var(--color-muted); font-size: 13px; }
 .search { display: flex; width: min(100%, 350px); align-items: center; gap: 10px; padding-inline: 12px; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-canvas); }
@@ -31,7 +29,6 @@
   .grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
-  .header a { margin-inline-start: 0; }
   .toolbar, .group { padding-inline: 12px; }
 }
 /* Phones: no explanatory line under page headings, so the tool starts higher. */

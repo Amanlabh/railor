@@ -51,7 +51,7 @@ const STAGES: RoadmapStage[] = [
     name: "Connections",
     body: "Organizations connect the provider accounts they already have — sandbox and production, tested live, stored encrypted — so Railor knows what is actually available to them.",
     stage: "beta",
-    link: { label: "Manage connections", href: "/app/settings/connections" },
+    link: { label: "Manage connections", href: "/app/connectors" },
   },
   {
     name: "Unified interface",

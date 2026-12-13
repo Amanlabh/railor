@@ -1,13 +1,11 @@
 import Link from "next/link";
-import { ArrowRight, BookOpen, Coins, CreditCard, Landmark, Link2, Shuffle, Zap } from "lucide-react";
+import { ArrowRight, BookOpen, Coins, CreditCard, Landmark, Link2, Zap } from "lucide-react";
 import { cn } from "@railor/ui";
 import styles from "./price-check.module.css";
 
 const TOOLS = {
   app: [
     { href: "/app/prices", label: "Price check", icon: Zap },
-    { href: "/app/settings/connections", label: "Your accounts", icon: Link2 },
-    { href: "/app/routing", label: "Routing", icon: Shuffle },
     { href: "/docs/payments", label: "API", icon: BookOpen },
   ],
   public: [
@@ -18,6 +16,7 @@ const TOOLS = {
 };
 
 export function PriceCheckHeader({ mode, guest = false }: { mode: "app" | "public"; guest?: boolean }) {
+  if (mode === "app") return <h1 className="sr-only">Compare prices</h1>;
   return <header className={styles.pageHeader}>
     <div><h1>{guest ? "Convert currencies" : "Compare prices"}</h1><p>See what arrives, what it costs and where every price comes from.</p></div>
     <nav aria-label="Price tools">
@@ -41,7 +40,7 @@ export function PriceModeTabs({ mode, base }: { mode: "bank" | "stablecoin" | "g
 export function PriceHelpLinks({ mode, guest = false }: { mode?: "app" | "public"; guest?: boolean } = {}) {
   return (
     <div className={styles.pageFooterLinks}>
-      {mode ? (
+      {mode === "public" ? (
         <nav className={styles.mobileToolLinks} aria-label="Quick tools">
           {TOOLS[mode].slice(1).map((tool) => (
             <Link key={tool.href} href={tool.href}>
@@ -126,7 +125,7 @@ export function PriceLabelsCard({ mode, connectedAny }: { mode: "app" | "public"
             <p className="text-[12.5px] leading-snug text-white/65">
               Railor handles platform integrations on the backend. No credentials are needed to compare published features. An optional account connection is only for your own negotiated pricing and approved execution.
             </p>
-            <Link href={mode === "app" ? "/app/settings/connections" : "/login?intent=start"} className="mt-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[12.5px] font-bold text-[#22211f] transition hover:bg-[#ffad8c]">
+            <Link href={mode === "app" ? "/app/connectors" : "/login?intent=start"} className="mt-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[12.5px] font-bold text-[#22211f] transition hover:bg-[#ffad8c]">
               {mode === "app" ? "Connect an account" : "Start free"} <ArrowRight size={13} />
             </Link>
           </div>

@@ -28,7 +28,7 @@ describe("routing permissions and unavailable recipients", () => {
     mocks.session.mockResolvedValue({ organization: { id: "org" }, user: { id: "user" }, role });
     expect(await updateRoutingSettingsAction({ routingPreset: "cheapest" })).toMatchObject({ ok: true });
     expect(mocks.save).toHaveBeenCalledWith("org", { routingPreset: "cheapest" });
-    expect(mocks.refresh).toHaveBeenCalledWith("/app/routing");
+    expect(mocks.refresh).toHaveBeenCalledWith("/app/compare");
   });
   it("returns a save failure without reporting success", async () => {
     mocks.save.mockRejectedValueOnce(new Error("Database temporarily unavailable"));

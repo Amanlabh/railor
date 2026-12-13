@@ -148,12 +148,16 @@ with tempfile.TemporaryDirectory(prefix="railor-browser-test-") as temp:
             page.evaluate("window.scrollTo(0, 0)")
             page.screenshot(path=str(ROOT / ".railor" / "ui-payment.png"), full_page=True, caret="initial")
             page.goto(origin + "/app/settings/connections", wait_until="networkidle")
-            expect(page.get_by_text("Bridge", exact=True).first).to_be_visible()
-            expect(page.get_by_text("Wise", exact=True).first).to_be_visible()
-            expect(page.get_by_text("Airwallex", exact=True).first).to_be_visible()
+            expect(page).to_have_url(origin + "/app/connectors")
+            search = page.get_by_role("searchbox", name="Search connectors")
+            for provider in ["Bridge", "Wise", "Airwallex"]:
+                search.fill(provider)
+                expect(page.get_by_text(provider, exact=True).first).to_be_visible()
+            page.get_by_role("link", name="Connect Airwallex", exact=True).click()
+            expect(page.get_by_role("region", name="Provider account")).to_be_visible()
             # Without a logo the tile falls back to a monogram, never a broken image.
             assert page.evaluate("[...document.images].every(i => !i.complete || i.naturalWidth > 0)"), "broken image on connections"
-            for path, heading in [("payments", "Payments"), ("beneficiaries", "Beneficiaries"), ("routing", "Routing")]:
+            for path, heading in [("payments", "Payments"), ("beneficiaries", "Beneficiaries")]:
                 page.goto(origin + "/app/" + path, wait_until="networkidle")
                 expect(page.get_by_role("heading", name=heading, exact=True)).to_be_visible()
             # Operations: only a Railor operator reaches /admin, and sees the payment and the gates.

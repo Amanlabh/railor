@@ -298,7 +298,7 @@ function CompactProviderRow({
                 className={styles.secondaryAction}
               />
             ) : (
-              <Link className={styles.secondaryAction} href="/app/settings/connections">
+              <Link className={styles.secondaryAction} href="/app/connectors">
                 Manage account <ArrowUpRight size={13} aria-hidden />
               </Link>
             )}

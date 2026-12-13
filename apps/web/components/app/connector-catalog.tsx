@@ -2,16 +2,16 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowUpRight, ChevronDown, Plug, Plus, Search } from "lucide-react";
+import { ChevronDown, Plug, Plus, Search } from "lucide-react";
 import { CONNECTOR_GROUPS, connectorBlurb, connectorGroup } from "../../lib/connector-groups";
-import { toast } from "../toast";
+import { providerConnectionPath } from "../../lib/connection-navigation";
 import { ProviderLogo } from "./provider-logo";
 import styles from "./connector-catalog.module.css";
 
 type Provider = { slug: string; name: string; category: string; description: string };
 const INITIAL = 8;
 
-export function ConnectorCatalog({ providers }: { providers: Provider[] }) {
+export function ConnectorCatalog({ providers, children }: { providers: Provider[]; children?: React.ReactNode }) {
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const term = search.trim().toLowerCase();
@@ -31,9 +31,9 @@ export function ConnectorCatalog({ providers }: { providers: Provider[] }) {
     <section className={styles.catalog} aria-labelledby="connector-title">
       <header className={styles.header}>
         <span className={styles.mark}><Plug size={24} aria-hidden /></span>
-        <div><h1 id="connector-title">Connectors</h1><p>Browse payment providers for future Railor integrations.</p></div>
-        <Link href="/app/settings/connections">Manage provider accounts <ArrowUpRight size={15} aria-hidden /></Link>
+        <div><h1 id="connector-title">Connectors</h1><p>Choose a provider to manage your account or request access.</p></div>
       </header>
+      {children}
       <div className={styles.card}>
         <div className={styles.toolbar}>
           <label className={styles.search}>
@@ -53,10 +53,10 @@ export function ConnectorCatalog({ providers }: { providers: Provider[] }) {
                   <li key={provider.slug}>
                     <ProviderLogo slug={provider.slug} name={provider.name} size={44} className={styles.logo} />
                     <span className={styles.text}><strong>{provider.name}</strong><small>{provider.blurb}</small></span>
-                    <button type="button" className={styles.add} aria-label={`Connect ${provider.name}`} title="Coming soon"
-                      onClick={() => toast(`${provider.name} is coming soon`, "This connector isn’t live yet. Prices stay free to compare meanwhile.")}>
+                    <Link href={providerConnectionPath(provider.slug) + "#account"} prefetch={false}
+                      className={styles.add} aria-label={`Connect ${provider.name}`}>
                       <Plus size={18} aria-hidden />
-                    </button>
+                    </Link>
                   </li>
                 ))}
               </ul>

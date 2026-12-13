@@ -79,7 +79,6 @@ export const NAV_GROUPS: Array<{ title: string | null; glyph?: NavIconKey; items
     { href: "/app/changes", label: "Changes", glyph: "activity" },
     { href: "/app/monitoring", label: "Monitoring", glyph: "activity", hidden: true },
     { href: "/app/evidence", label: "Evidence", glyph: "invoice", hidden: true },
-    { href: "/app/routing", label: "Routing", glyph: "find-route" },
   ] },
   { title: "Developers", glyph: "developers", items: [
     { href: "/app/developers", label: "API keys", glyph: "developers", exact: true },

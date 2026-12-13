@@ -4,7 +4,7 @@ export function connectionProviderSlug(value: string): string {
 }
 
 export function providerConnectionPath(providerSlug: string, mode: "app" | "public" = "app"): string {
-  const path = `/app/settings/connections?${new URLSearchParams({ provider: connectionProviderSlug(providerSlug) })}`;
+  const path = `/app/connectors?${new URLSearchParams({ provider: connectionProviderSlug(providerSlug) })}`;
   return mode === "app" ? path : `/login?${new URLSearchParams({ next: path })}`;
 }
 

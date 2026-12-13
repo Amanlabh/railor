@@ -108,7 +108,7 @@ export async function updateRoutingSettingsAction(raw: unknown) {
   return run(async () => {
     const who = await member({ manage: true });
     await updateRoutingSettings(who.org, raw);
-    revalidatePath("/app/routing");
+    revalidatePath("/app/compare");
     return {};
   });
 }
