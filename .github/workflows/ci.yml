@@ -12,11 +12,11 @@ jobs:
       DATABASE_URL: ""
       PGLITE_DATA_DIR: /tmp/railor-ci
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
         with:
           version: 9.12.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: pnpm
@@ -37,7 +37,7 @@ jobs:
       run:
         working-directory: packages/sdk-dart
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dart-lang/setup-dart@v1
       - run: dart pub get
       - run: dart analyze --fatal-infos
@@ -58,11 +58,11 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:ci-only@localhost:5432/railor
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
         with:
           version: 9.12.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: pnpm
