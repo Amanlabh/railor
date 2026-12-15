@@ -2,6 +2,7 @@ import { z } from "zod";
 import { listCapabilities } from "@railor/core";
 import { ApiError, authenticate, recordUsage, normalizeApiError, type PublicApiContext } from "../../../lib/api-auth";
 import { apiJson } from "../../../lib/v1";
+import { hideDemoProvider } from "../../../lib/demo-providers";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,7 +48,8 @@ export async function GET(request: Request) {
       availability: q.availability,
       limit: q.limit,
       startingAfter: q.starting_after,
-      includeDemo: q.include_demo === "true",
+      // The demo providers are synthetic; production keeps them out even when asked.
+      includeDemo: q.include_demo === "true" && !hideDemoProvider(true),
     });
 
     await recordUsage(context, "/v1/capabilities", "GET", 200, Date.now() - started);

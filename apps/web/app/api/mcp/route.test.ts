@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   cashOut: vi.fn(),
   providerBySlug: vi.fn(),
   corridors: vi.fn(),
+  summaries: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("../../../lib/api-auth", async (importOriginal) => ({ ...(await importOriginal<typeof import("../../../lib/api-auth")>()), authenticate: mocks.authenticate }));
@@ -17,6 +18,7 @@ vi.mock("@railor/core", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@railor/core")>()),
   loadProviderBySlug: mocks.providerBySlug,
   searchCorridors: mocks.corridors,
+  loadProviderSummaries: mocks.summaries,
 }));
 
 const { GET, POST } = await import("./route");
@@ -111,6 +113,23 @@ describe("MCP protocol", () => {
 });
 
 describe("MCP tools", () => {
+  it("keeps the synthetic demo providers out of every tool in production", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      const summary = (slug: string, isDemo: boolean) => ({ slug, name: slug, category: "Payouts", products: ["payout"], assets: ["USDC"], networks: [], lastVerifiedAt: null, isDemo });
+      mocks.summaries.mockResolvedValue([summary("wise", false), summary("northwind-rails", true)]);
+      const listed = await toolBody(await call("search_providers", { asset: "USDC" }));
+      expect((listed.data as { providers: { slug: string }[] }).providers.map((p) => p.slug)).toEqual(["wise"]);
+      expect(JSON.stringify(listed.data)).not.toContain("demo");
+
+      mocks.providerBySlug.mockResolvedValue({ provider: { slug: "northwind-rails", isDemo: true }, facets: [], products: [], requirements: [] });
+      expect((await toolBody(await call("get_provider_capabilities", { provider: "northwind-rails" }))).isError).toBe(true);
+      expect(await toolBody(await call("compare_providers", { providers: ["northwind-rails"] }))).toMatchObject({ isError: false, data: { providers: [] } });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("marks a failed tool as isError instead of returning an error object as data", async () => {
     mocks.providerBySlug.mockResolvedValue(null);
     expect(await toolBody(await call("get_provider_capabilities", { provider: "nope" }))).toMatchObject({ isError: true, data: expect.stringContaining("search_providers") });

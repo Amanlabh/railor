@@ -1,6 +1,7 @@
 import { loadProviderBySlug } from "@railor/core";
 import { ApiError, authenticate, recordUsage, normalizeApiError, type PublicApiContext } from "../../../../lib/api-auth";
 import { apiJson } from "../../../../lib/v1";
+import { hideDemoProvider } from "../../../../lib/demo-providers";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     context = await authenticate(request, { anonymous: true });
     const { id } = await params;
     const row = await loadProviderBySlug(decodeURIComponent(id).toLowerCase());
-    if (!row) throw new ApiError(404, "provider_not_found", `No provider with slug "${id}".`);
+    if (!row || hideDemoProvider(row.provider.isDemo)) throw new ApiError(404, "provider_not_found", `No provider with slug "${id}".`);
 
     const evidenceById = new Map(row.facets.filter((f) => f.evidence).map((f) => [f.evidence!.id, f.evidence!]));
     const supported = row.facets.filter((f) => f.capability.availability === "supported");

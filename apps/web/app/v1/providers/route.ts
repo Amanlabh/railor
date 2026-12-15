@@ -1,6 +1,7 @@
 import { loadProviderSummaries } from "@railor/core";
 import { authenticate, recordUsage, normalizeApiError, snake, type PublicApiContext } from "../../../lib/api-auth";
 import { apiJson } from "../../../lib/v1";
+import { hideDemoProvider } from "../../../lib/demo-providers";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ export async function GET(request: Request) {
     const product = url.searchParams.get("product");
     const country = url.searchParams.get("country");
 
-    let providers = await loadProviderSummaries();
+    let providers = (await loadProviderSummaries()).filter((p) => !hideDemoProvider(p.isDemo));
     if (product) providers = providers.filter((p) => p.products.includes(product));
     if (country)
       providers = providers.filter((p) => p.headquartersCountry === country.toUpperCase());

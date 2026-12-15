@@ -23,6 +23,13 @@ import { liveEurcSwapQuote, liveStablecoinSwapQuote } from "./stablecoin-swap-qu
 import { NETWORKS, isExchangeCashOutCurrency, networksFor, stablecoinRoutes, type Network, type Stablecoin } from "./stablecoin-routes";
 import { safeLoadLiveAlerts } from "./agent/knowledge";
 import { providerPrice } from "./provider-price";
+import { hideDemoProvider } from "./demo-providers";
+
+/** A provider as outside agents may see it: the seeded demo providers are synthetic, so in production they read as unknown. */
+async function loadPublicProvider(slug: string) {
+  const row = await loadProviderBySlug(slug);
+  return row && !hideDemoProvider(row.provider.isDemo) ? row : null;
+}
 
 /**
  * Railor's read-only tools: what the MCP server offers to outside agents and
@@ -763,7 +770,7 @@ export async function callRailorTool(name: RailorToolName, args: Record<string, 
       const result = await searchCorridors(query);
       const match = result.results.find((r) => r.provider.slug === slug);
       if (!match) {
-        if (!(await loadProviderBySlug(slug))) throw new ToolError(`No provider "${slug}" in Railor. Use search_providers to find its slug.`);
+        if (!(await loadPublicProvider(slug))) throw new ToolError(`No provider "${slug}" in Railor. Use search_providers to find its slug.`);
         return { provider: slug, eligibility: "unknown", reason: "Railor has no mapped capability for this provider on this corridor." };
       }
       return {
@@ -782,7 +789,7 @@ export async function callRailorTool(name: RailorToolName, args: Record<string, 
     }
 
     case "search_providers": {
-      let providers = await loadProviderSummaries();
+      let providers = (await loadProviderSummaries()).filter((p) => !hideDemoProvider(p.isDemo));
       if (args.product) providers = providers.filter((p) => p.products.includes(String(args.product)));
       if (args.asset) providers = providers.filter((p) => p.assets.includes(String(args.asset)));
       if (args.network) providers = providers.filter((p) => p.networks.includes(String(args.network)));
@@ -795,14 +802,13 @@ export async function callRailorTool(name: RailorToolName, args: Record<string, 
           assets: p.assets,
           networks: p.networks,
           verified_at: p.lastVerifiedAt?.toISOString() ?? null,
-          is_demo_dataset: p.isDemo,
         })),
       };
     }
 
     case "compare_providers": {
       const slugs = (args.providers as string[]).slice(0, 4);
-      const rows = await Promise.all(slugs.map((slug) => loadProviderBySlug(slug)));
+      const rows = await Promise.all(slugs.map((slug) => loadPublicProvider(slug)));
       return {
         providers: rows.filter(Boolean).map((row) => ({
           slug: row!.provider.slug,
@@ -831,7 +837,7 @@ export async function callRailorTool(name: RailorToolName, args: Record<string, 
     }
 
     case "get_provider_capabilities": {
-      const row = await loadProviderBySlug(String(args.provider ?? ""));
+      const row = await loadPublicProvider(String(args.provider ?? ""));
       if (!row) throw new ToolError(`No provider "${String(args.provider ?? "")}" in Railor. Use search_providers to find its slug.`);
       return {
         provider: row.provider.slug,
@@ -882,7 +888,7 @@ export async function callRailorTool(name: RailorToolName, args: Record<string, 
       const direction = (args.direction === "receive" ? "receive" : "send") as CustomerContext["direction"];
 
       const [row, publishedKyc] = await Promise.all([
-        loadProviderBySlug(slug).catch(() => null),
+        loadPublicProvider(slug).catch(() => null),
         Promise.resolve(kycFor(slug, { profile, country: entity, direction })),
       ]);
       if (!row && !publishedKyc) {
