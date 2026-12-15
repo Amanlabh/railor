@@ -80,17 +80,17 @@ export default async function McpDocs() {
 }`,
             },
             {
-              language: "toml",
+              language: "bash",
               label: "Codex",
-              code: `# ~/.codex/config.toml (or ./.codex/config.toml for this project only)
-export RAILOR_KEY=RAILOR_API_KEY
+              code: `# No key needed
+codex mcp add railor --url ${base}/api/mcp
 
-[mcp_servers.railor]
-url = "${base}/api/mcp"
-bearer_token_env_var = "RAILOR_KEY"`,
+# Or, with a key for higher limits
+export RAILOR_KEY=RAILOR_API_KEY
+codex mcp add railor --url ${base}/api/mcp --bearer-token-env-var RAILOR_KEY`,
             },
           ]}
-          caption="Use the configuration format for your client. Antigravity uses serverUrl, and Codex reads the token from an environment variable. Developers → Set up your agent walks through each step."
+          caption="Use the configuration format for your client. Antigravity uses serverUrl, and Codex reads the key from an environment variable. The public tools work without a key. Developers → Set up your agent walks through each step."
         />
       </section>
 

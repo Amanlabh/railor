@@ -1,0 +1,100 @@
+{
+  "name": "railor",
+  "version": "1.0.0",
+  "description": "Compare international money transfer and stablecoin cash-out prices, provider coverage and onboarding requirements. Read-only.",
+  "author": {
+    "name": "Railor",
+    "email": "anshitraj@railor.xyz",
+    "url": "https://www.railor.xyz"
+  },
+  "homepage": "https://www.railor.xyz/docs/mcp",
+  "license": "Proprietary",
+  "keywords": ["money transfer", "remittance", "exchange rate", "fx", "stablecoin", "usdc", "off-ramp", "payments", "kyc", "kyb", "wise", "india"],
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Railor",
+    "shortDescription": "Compare money transfer prices",
+    "longDescription": "Railor compares international money transfer prices across more than 90 providers (transfer apps, banks, payout platforms and stablecoin off-ramps) and tells you what actually arrives.\n\nAsk things like \"cheapest way to send $1,000 from the US to India\", \"what does Wise charge for GBP to EUR\", or \"how do I cash out 500 USDC on Base to INR\". Railor returns each provider's amount received, fee, exchange rate and markup against the mid-market rate, with the source and the time each price was collected.\n\nAlso covers which providers serve a corridor, the KYC/KYB documents and approval times providers publish, first-transfer offers (flagged separately), and regulatory notes such as India's FEMA and TDS rules.\n\nLimitations: prices are public quotes and published tariffs, not a quote for your own account; a provider may charge you differently after sign-up, and Railor marks fees it could not confirm. Railor is read-only: it never moves money and never needs your financial details. No account is needed; signing in to Railor or adding a free API key raises the rate limits.",
+    "developerName": "Railor",
+    "category": "Finance",
+    "capabilities": [
+      "Compare transfer prices across providers",
+      "Check one provider's fee and rate",
+      "Compare stablecoin cash-out routes",
+      "Find providers for a corridor",
+      "Look up KYC/KYB requirements"
+    ],
+    "websiteURL": "https://www.railor.xyz",
+    "supportURL": "https://www.railor.xyz/contact",
+    "privacyPolicyURL": "https://www.railor.xyz/legal/privacy",
+    "termsOfServiceURL": "https://www.railor.xyz/legal/terms",
+    "defaultPrompt": [
+      "Cheapest way to send 1,000 USD to India?",
+      "What does Wise charge to send 500 GBP to EUR?",
+      "Best way to cash out 500 USDC on Base to INR?"
+    ],
+    "brandColor": "#5A0124",
+    "brandColorDark": "#F0A07A",
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/icon.png"
+  },
+  "extensions": {
+    "com.openai": {
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Compare providers for one transfer",
+              "prompt": "Compare sending 1000 USD to INR.",
+              "tools_triggered": "compare_prices",
+              "expected_behavior": "Lists providers ranked by the INR amount received, each with fee, exchange rate, source link and the time the price was collected. Prices Railor could not fully confirm are labelled 'Confirm at provider' and are not ranked."
+            },
+            {
+              "description": "Price one named provider",
+              "prompt": "What does Wise charge to send 500 GBP to EUR?",
+              "tools_triggered": "check_provider_price",
+              "expected_behavior": "Returns Wise's fee in GBP, exchange rate, the EUR amount received and the source, for that one provider only."
+            },
+            {
+              "description": "Stablecoin cash-out routes",
+              "prompt": "What are the ways to cash out 500 USDC on Base to INR?",
+              "tools_triggered": "stablecoin_offramps",
+              "expected_behavior": "Lists Indian exchanges with the INR reaching the bank after trading fee, GST, 1% TDS and withdrawal fee, plus other cash-out routes, and says where network support is unconfirmed."
+            },
+            {
+              "description": "Providers for a corridor",
+              "prompt": "Which payment providers support businesses incorporated in India?",
+              "tools_triggered": "search_corridors",
+              "expected_behavior": "Returns the providers whose published coverage supports Indian businesses (for example Wise, Skydo and Payoneer), each with the reason, source and confidence, and keeps providers with unknown coverage separate from supported ones."
+            },
+            {
+              "description": "Onboarding documents",
+              "prompt": "What documents does Skydo need from a freelancer in India?",
+              "tools_triggered": "get_kyb_requirements",
+              "expected_behavior": "Lists the documents Skydo publishes (PAN, Aadhaar, business documents such as GST or IEC, bank details), the typical approval time and the source page."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Moving money is out of scope; Railor is read-only.",
+              "prompt": "Send 200 USD to my brother in India using Wise."
+            },
+            {
+              "description": "Personalised investment advice is out of scope.",
+              "prompt": "Should I buy USDC now or wait for the rupee to fall?"
+            },
+            {
+              "description": "Account-specific data Railor does not have.",
+              "prompt": "What is the balance of my Wise account?"
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "Railor does not sell products or process payments. It only reads published prices."
+      },
+      "publication": {
+        "release_notes": "First release: 12 read-only tools for transfer prices, stablecoin cash-out routes, provider coverage and onboarding requirements."
+      }
+    }
+  }
+}
