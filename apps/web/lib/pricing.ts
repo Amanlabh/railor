@@ -2,7 +2,7 @@ import "server-only";
 import { promotionsFor, recordPriceCheck } from "./quote-history";
 import { after } from "next/server";
 import { and, eq, inArray } from "drizzle-orm";
-import { PAYOUT_ADAPTERS, calculatorSlugsFor, comparePrices, getAdapter, priceWebChecks, savedWebChecks, waitForWebChecks, CustomerContext, type PriceCheckInput } from "@railor/core";
+import { PAYOUT_ADAPTERS, calculatorSlugsFor, comparePrices, feePageChecks, getAdapter, priceWebChecks, savedWebChecks, waitForWebChecks, CustomerContext, type PriceCheckInput } from "@railor/core";
 import { evidence, fees, getDb, providerConnections, providers } from "@railor/database";
 import { getConnectionCredentials } from "./connections";
 import { getIntentOptions } from "./reference";
@@ -55,6 +55,8 @@ export async function runPriceCheck(organizationId: string | null, input: PriceC
   const nameOf = (slug: string) => rows.find((r) => r.slug === slug)?.name ?? ACCOUNT_PRICED.find((p) => p.slug === slug)?.name ?? slug;
 
   const result = await comparePrices(input, {
+    // The daily fee watch's re-reads move a published fee's date forward while its page is unchanged.
+    feePageChecks,
     // Google-grounded checks of what each row implies; new checks run in the background.
     // Each new check is paid, so only a signed-in workspace starts one. Public pages,
     // anonymous requests and jobs without a workspace show what is already saved.

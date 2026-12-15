@@ -15,6 +15,7 @@ vi.mock("@railor/core", () => ({
   priceWebChecks: mocks.start,
   savedWebChecks: mocks.saved,
   waitForWebChecks: async () => undefined,
+  feePageChecks: async () => new Map(),
   comparePrices: async (input: PriceCheckInput, deps: { webChecks: (claims: unknown[]) => Promise<unknown> }) => {
     await deps.webChecks([claim]);
     return { input, rows: [], unavailable: [] };

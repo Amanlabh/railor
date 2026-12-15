@@ -4,3 +4,5 @@ export {
   FEE_WATCH_PARSER, feeWatchStatus, listFeeChanges, registerFeePages, reviewFeeChange, runFeeWatch,
   type FeeChange, type FeePage, type FeeWatchSummary,
 } from "./watch.js";
+export { confirmedScheduleDate, FIRST_READ_WINDOW_DAYS, type FeePageCheck } from "./schedule-date.js";
+export { feePageChecks, resetFeePageChecks } from "./schedule-checks.js";

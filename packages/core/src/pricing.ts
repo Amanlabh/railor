@@ -15,6 +15,7 @@ import { atlanticMoneyPublicPrice, bitsoPublicPrice, bookMyForexPublicPrice, car
 import { payerFacts, PAYER_FACTS_CHECKED } from "./public-pricing/payer-facts.js";
 import { withKycFacts } from "./public-pricing/provider-kyc.js";
 import { CustomerContext, assessCustomerProfile, senderCountryAssessment, unconfirmedAssessment, type PaymentMethod, type ProviderProfileAssessment } from "./customer-profiles.js";
+import { confirmedScheduleDate, type FeePageCheck } from "./fee-watch/schedule-date.js";
 import { applyWebChecks, priceCheckClaims, type RowWebCheck, type WebCheckClaim, type WebCheckResult, type WebCheckSummary } from "./web-check.js";
 
 /**
@@ -195,6 +196,11 @@ export interface PriceCheckDeps {
   /** Known web checks for these claims, and which are still running. Must not wait for new checks. */
   webChecks?: (claims: WebCheckClaim[]) => Promise<{ results: WebCheckResult[]; pending: ReadonlySet<string>; configured: boolean; paused?: boolean }>;
   fetcher?: typeof fetch;
+  /**
+   * The fee watch's state of each published fee page, keyed `${slug} ${url}` (see fee-watch/schedule-checks).
+   * A clean check after the fee was typed in becomes the price's date. Omitted: the typed-in day.
+   */
+  feePageChecks?: () => Promise<Map<string, FeePageCheck>>;
   /** Where the independent mid-market fallback reads from. Defaults to the network, but never when a test injects `fetcher`, so existing call counts stay put. */
   fallbackFetcher?: typeof fetch;
   now?: Date;
@@ -4149,6 +4155,7 @@ export async function comparePrices(rawInput: PriceCheckInput, deps: PriceCheckD
 
   const amountUsd = resolvedUsdRate ? input.amount * resolvedUsdRate : null;
   const receiving = input.context?.direction === "receive";
+  const pageChecks = deps.feePageChecks ? await deps.feePageChecks().catch(() => new Map<string, FeePageCheck>()) : new Map<string, FeePageCheck>();
   for (const schedule of PUBLISHED_PRICING) {
     if (connectedSlugs.has(schedule.slug) || liveRetailSlugs.has(schedule.slug) || (schedule.slug !== "wise" && rows.some((r) => r.providerSlug === schedule.slug))) continue;
     const reason = schedule.appliesTo(input);
@@ -4172,6 +4179,8 @@ export async function comparePrices(rawInput: PriceCheckInput, deps: PriceCheckD
       continue;
     }
     const recipient = scheduleRate && feeInSource !== null ? round((input.amount - feeInSource) * scheduleRate) : null;
+    // A later clean re-read of the fee page moves the date forward; see fee-watch/schedule-date.ts.
+    const checkedAt = confirmedScheduleDate(schedule.observedAt, pageChecks.get(`${schedule.slug} ${schedule.sourceUrl}`));
     rows.push({
       providerSlug: schedule.slug,
       providerName: schedule.name,
@@ -4189,7 +4198,7 @@ export async function comparePrices(rawInput: PriceCheckInput, deps: PriceCheckD
       totalCostPct: null,
       partial: schedule.partial ?? false,
       delivery: null,
-      observedAt: new Date(`${schedule.observedAt}T00:00:00Z`).toISOString(),
+      observedAt: (checkedAt ?? new Date(`${schedule.observedAt}T00:00:00Z`)).toISOString(),
       source: { label: `${schedule.name} pricing page`, url: schedule.sourceUrl },
       product: fee.plan ?? { id: `${schedule.slug}:published`, label: schedule.product },
       paymentMethods: [...schedule.payMethods],
@@ -4197,7 +4206,7 @@ export async function comparePrices(rawInput: PriceCheckInput, deps: PriceCheckD
       ...(schedule.taxNote ? { taxNote: schedule.taxNote } : {}),
       ...(schedule.missing?.length ? { missing: [...schedule.missing] } : {}),
       receipt: schedule.receipt,
-      notes: [`Fee: ${fee.parts.join(", ")}.`, ownFx ? `Uses ${schedule.slug === "skydo" ? "Skydo's timestamped" : "Mulya's retrieved"} public calculator FX observation from ${ownFx.observedAt}; this is indicative, not a locked account quote.${schedule.slug === "mulya" ? " Mulya's endpoint supplies no rate-publication timestamp; the date shown is when Railor retrieved it." : ""}` : reference ? "Illustrated at the common reference rate; the provider's own conversion rate may differ." : "No usable FX rate, so the amount received can't be computed.", ...schedule.notes],
+      notes: [`Fee: ${fee.parts.join(", ")}.`, ...(checkedAt ? [`Fee recorded from the provider's page on ${schedule.observedAt}; Railor re-read the page on ${checkedAt.toISOString().slice(0, 10)} and its figures were unchanged.`] : []), ownFx ? `Uses ${schedule.slug === "skydo" ? "Skydo's timestamped" : "Mulya's retrieved"} public calculator FX observation from ${ownFx.observedAt}; this is indicative, not a locked account quote.${schedule.slug === "mulya" ? " Mulya's endpoint supplies no rate-publication timestamp; the date shown is when Railor retrieved it." : ""}` : reference ? "Illustrated at the common reference rate; the provider's own conversion rate may differ." : "No usable FX rate, so the amount received can't be computed.", ...schedule.notes],
     });
   }
 
