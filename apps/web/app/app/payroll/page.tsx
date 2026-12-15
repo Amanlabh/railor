@@ -1,4 +1,4 @@
-import { requireSession } from "../../../lib/auth";
+import { requirePageSession } from "../../../lib/auth";
 import { businessReviewContactEmail } from "../../../lib/business-verification";
 import { CompanyGate } from "../../../components/app/company-gate";
 import { PayrollPricing } from "../../../components/app/payroll-pricing";
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Payroll pricing" };
 
 export default async function PayrollPage() {
-  const session = await requireSession();
+  const session = await requirePageSession();
   if (!session.organization) return null;
   if (!hasCompanyAccess(session.organization, session.user.isAdmin)) {
     return <div className="product-page"><CompanyGate feature="Payroll pricing" next="/app/payroll" contactEmail={businessReviewContactEmail()} /></div>;

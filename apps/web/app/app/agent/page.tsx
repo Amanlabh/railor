@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { listPolicies, loadProviderInputs } from "@railor/core";
-import { requireSession } from "../../../lib/auth";
+import { requirePageSession } from "../../../lib/auth";
 import { recentDecisionChoices } from "../../../lib/decisions";
 import { getIntentOptions } from "../../../lib/reference";
 import { AgentWorkbench } from "../../../components/app/workflow-forms";
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Agent" };
 
 async function AgentPageLive() {
-  const session = await requireSession();
+  const session = await requirePageSession();
   if (!session.organization) redirect("/welcome");
   const org = session.organization;
   const [policies, decisions, providerInputs, options] = await Promise.all([
@@ -49,7 +49,7 @@ async function AgentPageLive() {
 
 /** Closed for now: see lib/coming-soon.ts. */
 export default async function AgentPage() {
-  const session = await requireSession();
+  const session = await requirePageSession();
   if (isFeatureClosed("agent", session.user.isAdmin)) return <ComingSoon feature="agent" />;
   return <AgentPageLive />;
 }

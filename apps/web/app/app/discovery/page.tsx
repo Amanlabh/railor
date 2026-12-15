@@ -3,13 +3,13 @@ import Link from "next/link";
 import { Card } from "@railor/ui";
 import { listDiscoveryReviews } from "@railor/core";
 import { MarketDiscoveryCandidate } from "@railor/types";
-import { requireSession } from "../../../lib/auth";
+import { requirePageSession } from "../../../lib/auth";
 import { DiscoveryReviewForm } from "../../../components/app/workflow-forms";
 import { ProductBadge, ProductEmpty, ProductHeader } from "../../../components/app/product-ui";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Discovery review" };
 export default async function DiscoveryPage() {
-  const session = await requireSession(); if (!session.organization) redirect("/welcome");
+  const session = await requirePageSession(); if (!session.organization) redirect("/welcome");
   const rows = await listDiscoveryReviews(session.organization.id);
   const canReview = ["owner", "admin"].includes(session.role ?? "");
   return <div className="product-page space-y-7"><ProductHeader eyebrow="Market intelligence / 05" title="Discovery review" description="Fresh web leads from corridor research. A lead is not an eligible route or executable price until its sources and terms are verified." value={rows.filter((r) => r.status === "pending").length} valueLabel="leads to review" action={<Link href="/app/corridors" className="product-quiet-link">Research a corridor ↗</Link>} />

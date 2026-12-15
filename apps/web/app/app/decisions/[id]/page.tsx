@@ -4,7 +4,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { decisionApprovals, getDb, payments, productEvents } from "@railor/database";
 import { loadDecision, loadDecisionEvents, decisionAuthorization } from "@railor/core";
 import { ArrowLeft } from "lucide-react";
-import { requireSession } from "../../../../lib/auth";
+import { requirePageSession } from "../../../../lib/auth";
 import { countPendingReviews } from "../../../../lib/company-rules";
 import { checkStatus, intentSummary, reviewStatus } from "../../../../lib/rule-checks";
 import { ApprovalReview, ControlButton } from "../../../../components/app/control-forms";
@@ -43,7 +43,7 @@ function RuleTable({ evaluation }: { evaluation: Record<string, unknown> }) {
   </details>;
 }
 export default async function DecisionPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params; const session = await requireSession(); if (!session.organization) return null;
+  const { id } = await params; const session = await requirePageSession(); if (!session.organization) return null;
   const org = session.organization.id; const loaded = await loadDecision(org, id); if (!loaded) notFound();
   const { decision, candidates } = loaded; const db = await getDb();
   const [events, reviews, approvals, authorization, pending] = await Promise.all([

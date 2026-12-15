@@ -13,7 +13,7 @@ const pages = readdirSync(root, { recursive: true, encoding: "utf8" })
 
 /** The one page that is open to guests on purpose. */
 const GUEST_PAGE = "prices/page.tsx";
-const OWN_CHECK = /requireSignedIn\(|requireSession\(|getSession\(|loadDeveloperData\(|redirect\(/;
+const OWN_CHECK = /requireSignedIn\(|requirePageSession\(|requireSession\(|getSession\(|loadDeveloperData\(|redirect\(/;
 /** Pages that show the same provider data to every account, so nothing else in them would stop a stranger. */
 const SHARED_DATA = ["changes/page.tsx", "compare/page.tsx", "connectors/page.tsx", "providers/[slug]/page.tsx"];
 

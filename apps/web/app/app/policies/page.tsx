@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Check, Plus } from "lucide-react";
 import { loadProviderInputs } from "@railor/core";
-import { requireSession } from "../../../lib/auth";
+import { requirePageSession } from "../../../lib/auth";
 import { countPendingReviews, loadRuleSets } from "../../../lib/company-rules";
 import { businessReviewContactEmail } from "../../../lib/business-verification";
 import { CompanyGate } from "../../../components/app/company-gate";
@@ -26,7 +26,7 @@ const STARTING_RULES = { requireExactRouteEvidence: true, requireConfirmedEntity
 const SHOWN = 4;
 
 async function PoliciesPageLive() {
-  const session = await requireSession();
+  const session = await requirePageSession();
   if (!session.organization) return null;
   if (!hasCompanyAccess(session.organization, session.user.isAdmin)) return <div className="product-page"><CompanyGate feature="Company rules" next="/app/policies" contactEmail={businessReviewContactEmail()} /></div>;
   const org = session.organization.id;
@@ -79,7 +79,7 @@ async function PoliciesPageLive() {
 
 /** Closed for now: see lib/coming-soon.ts. */
 export default async function PoliciesPage() {
-  const session = await requireSession();
+  const session = await requirePageSession();
   if (isFeatureClosed("rules", session.user.isAdmin)) return <ComingSoon feature="rules" />;
   return <PoliciesPageLive />;
 }

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
 import { businessAccessRequests, ensureMigrated, getDb, users } from "@railor/database";
-import { requireSession } from "../../../../lib/auth";
+import { requirePageSession } from "../../../../lib/auth";
 import { ProductHeader } from "../../../../components/app/product-ui";
 import { BusinessRequestsPanel } from "../../../../components/app/admin/business-requests-panel";
 
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Business requests · Admin" };
 
 export default async function AdminBusinessRequestsPage() {
-  const session = await requireSession();
+  const session = await requirePageSession();
   if (!session.user.isAdmin) redirect("/app");
 
   await ensureMigrated();

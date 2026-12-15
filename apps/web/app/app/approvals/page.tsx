@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Check, ChevronRight, Clock, Timer, UserCheck, Users } from "lucide-react";
 import { loadProviderInputs } from "@railor/core";
-import { requireSession } from "../../../lib/auth";
+import { requirePageSession } from "../../../lib/auth";
 import { loadReviews, loadRuleSets, type ReviewItem } from "../../../lib/company-rules";
 import { reviewStatus, span } from "../../../lib/rule-checks";
 import { businessReviewContactEmail } from "../../../lib/business-verification";
@@ -21,7 +21,7 @@ export const metadata = { title: "Needs review" };
 const URGENT_MS = 60 * 60_000;
 
 async function ApprovalsPageLive() {
-  const session = await requireSession(); if (!session.organization) return null;
+  const session = await requirePageSession(); if (!session.organization) return null;
   if (!hasCompanyAccess(session.organization, session.user.isAdmin)) return <div className="product-page"><CompanyGate feature="Team reviews" next="/app/approvals" contactEmail={businessReviewContactEmail()} /></div>;
   const org = session.organization.id;
   const [reviews, sets, providerInputs] = await Promise.all([loadReviews(org, session.user.id), loadRuleSets(org), loadProviderInputs()]);
@@ -97,7 +97,7 @@ function EarlierRow({ review, provider }: { review: ReviewItem; provider?: strin
 
 /** Closed for now: see lib/coming-soon.ts. */
 export default async function ApprovalsPage() {
-  const session = await requireSession();
+  const session = await requirePageSession();
   if (isFeatureClosed("approvals", session.user.isAdmin)) return <ComingSoon feature="approvals" />;
   return <ApprovalsPageLive />;
 }

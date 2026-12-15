@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Check, History, Info } from "lucide-react";
 import { getPolicy, listPolicyVersions, loadProviderInputs } from "@railor/core";
-import { requireSession } from "../../../../lib/auth";
+import { requirePageSession } from "../../../../lib/auth";
 import { countPendingReviews } from "../../../../lib/company-rules";
 import { ControlButton } from "../../../../components/app/control-forms";
 import { ruleSentences } from "../../../../components/app/policy-setup";
@@ -22,7 +22,7 @@ export const metadata = { title: "Company rules" };
 const VERSION_STATE: Record<string, string> = { active: "On", draft: "Draft", superseded: "Replaced", disabled: "Off" };
 
 async function PolicyPageLive({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params; const session = await requireSession();
+  const { id } = await params; const session = await requirePageSession();
   if (!session.organization) return null;
   const org = session.organization.id;
   const policy = await getPolicy(org, id); if (!policy) notFound();
@@ -81,6 +81,6 @@ async function PolicyPageLive({ params }: { params: Promise<{ id: string }> }) {
 
 /** Closed for now: see lib/coming-soon.ts. */
 export default async function PolicyPage(props: { params: Promise<{ id: string }> }) {
-  if (COMING_SOON.rules) { await requireSession(); return <ComingSoon feature="rules" />; }
+  if (COMING_SOON.rules) { await requirePageSession(); return <ComingSoon feature="rules" />; }
   return <PolicyPageLive {...props} />;
 }

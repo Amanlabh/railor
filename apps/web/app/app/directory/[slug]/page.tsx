@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { getSession, requireSession } from "../../../../lib/auth";
+import { getSession, requirePageSession } from "../../../../lib/auth";
 import { hasDirectoryAccess } from "../../../../lib/directory-access";
 import { DirectoryLocked } from "../../../../components/app/directory/directory-locked";
 import { isFeatureClosed } from "../../../../lib/coming-soon";
@@ -31,7 +31,7 @@ export default async function DirectoryProviderPage({
 }: {
   params: Promise<{ slug: string }>;
 }) {
-  const session = await requireSession();
+  const session = await requirePageSession();
   if (!(await hasDirectoryAccess(session))) return <DirectoryLocked />;
   const { slug } = await params;
   const result = await loadDirectoryProviderBySlug(slug);

@@ -63,6 +63,18 @@ export function embeddedDataDir(): string {
   );
 }
 
+/**
+ * Neon closes idle connections. pg then emits "error" on the pool for the idle client, and an
+ * EventEmitter "error" with no listener is thrown as an uncaughtException, which took down the
+ * server ("Connection terminated unexpectedly" in production). The pool already drops that
+ * client and opens a new one on the next query, so logging it is all that is needed.
+ */
+export function keepPoolAlive(pool: { on(event: "error", listener: (error: Error) => void): unknown }): void {
+  pool.on("error", (error) => {
+    console.warn(`[db] idle Postgres connection closed: ${error.message}`);
+  });
+}
+
 async function createHandle(): Promise<DbHandle> {
   const url = process.env.DATABASE_URL?.trim();
   // A production deployment must never fall back to an in-process database.
@@ -79,6 +91,7 @@ async function createHandle(): Promise<DbHandle> {
       import("drizzle-orm/node-postgres/migrator"),
     ]);
     const pool = new pg.Pool({ connectionString: url, max: 10, connectionTimeoutMillis: 10_000, idleTimeoutMillis: 30_000, statement_timeout: 30_000 });
+    keepPoolAlive(pool);
     const db = drizzle(pool, { schema, casing: "snake_case" }) as unknown as RailorDb;
     return {
       db,

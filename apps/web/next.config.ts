@@ -1,6 +1,7 @@
 import path from "node:path";
 import dotenv from "dotenv";
 import type { NextConfig } from "next";
+import { strongEtagRules } from "./lib/static-etags";
 
 // Next only auto-loads .env* from its own cwd (apps/web). This is a pnpm
 // workspace with one .env at the repo root — apps/worker's config.py already
@@ -34,6 +35,8 @@ const config: NextConfig = {
     const longLived = [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }];
     return [
       { source: "/video/:path*", headers: longLived },
+      // A strong ETag per film, so Cloud CDN can cache them in byte ranges (see lib/static-etags.ts).
+      ...strongEtagRules(path.join(__dirname, "public"), "video"),
       { source: "/images/:path*", headers: longLived },
       // Brand marks and provider logos: dozens per page, and each revalidation is a round trip.
       { source: "/brand/:path*", headers: longLived },
@@ -47,6 +50,8 @@ const config: NextConfig = {
   async rewrites() {
     const region = process.env.POSTHOG_REGION === "eu" ? "eu" : "us";
     return [
+      // iOS asks for these by fixed names before reading the page; serve the app's own icon.
+      { source: "/apple-touch-icon:suffix(|-precomposed|-\\d+x\\d+|-\\d+x\\d+-precomposed).png", destination: "/apple-icon.png" },
       { source: "/ingest/static/:path*", destination: `https://${region}-assets.i.posthog.com/static/:path*` },
       { source: "/ingest/:path*", destination: `https://${region}.i.posthog.com/:path*` },
     ];
@@ -56,6 +61,12 @@ const config: NextConfig = {
     return [
       { source: "/privacy", destination: "/legal/privacy", permanent: true },
       { source: "/terms", destination: "/legal/terms", permanent: true },
+      // Addresses people and assistants guess (each was a 404 in the logs). Temporary, so a real page can take one later.
+      ...["/about", "/about-us", "/team"].map((source) => ({ source, destination: "/company", permanent: false })),
+      ...["/contact-us", "/contacts", "/support"].map((source) => ({ source, destination: "/contact", permanent: false })),
+      { source: "/privacy-policy", destination: "/legal/privacy", permanent: false },
+      { source: "/terms-of-service", destination: "/legal/terms", permanent: false },
+      { source: "/legal", destination: "/legal/terms", permanent: false },
     ];
   },
   serverExternalPackages: ["@electric-sql/pglite", "pg"],

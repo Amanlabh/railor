@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireSession } from "../../../lib/auth";
+import { requirePageSession } from "../../../lib/auth";
 import { hasDirectoryAccess } from "../../../lib/directory-access";
 import { DirectoryLocked } from "../../../components/app/directory/directory-locked";
 import { isFeatureClosed } from "../../../lib/coming-soon";
@@ -83,7 +83,7 @@ export default async function DirectoryPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const session = await requireSession();
+  const session = await requirePageSession();
   // Checked before the catalog loads, so a Free workspace is sent none of it.
   if (!(await hasDirectoryAccess(session))) return <DirectoryLocked />;
   const [params, catalog] = await Promise.all([searchParams, loadDirectoryCatalog()]);

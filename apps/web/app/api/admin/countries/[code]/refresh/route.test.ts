@@ -6,16 +6,18 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockGetSession, mockResearchCountry } = vi.hoisted(() => ({
+const { mockGetSession, mockResearchCountry, mockBurstLimit } = vi.hoisted(() => ({
   mockGetSession: vi.fn(),
   mockResearchCountry: vi.fn(),
+  mockBurstLimit: vi.fn(),
 }));
 
 vi.mock("../../../../../../lib/auth", () => ({ getSession: mockGetSession }));
 // rate-limit.ts (and auth.ts) start with `import "server-only"`, which throws
 // unconditionally outside a real Next.js server-component bundle — including
 // under plain vitest. Mocking both modules keeps this a pure route-logic test.
-vi.mock("../../../../../../lib/rate-limit", () => ({ checkBurstLimit: () => true }));
+// checkBurstLimit is async (a database bucket), so the mock resolves too: a sync mock hid a missing await.
+vi.mock("../../../../../../lib/rate-limit", () => ({ checkBurstLimit: mockBurstLimit }));
 
 vi.mock("@railor/core", () => ({
   researchCountry: mockResearchCountry,
@@ -43,6 +45,7 @@ describe("POST /api/admin/countries/:code/refresh", () => {
   beforeEach(() => {
     mockGetSession.mockReset();
     mockResearchCountry.mockReset();
+    mockBurstLimit.mockReset().mockResolvedValue(true);
   });
 
   it("returns 401 with no session, and never calls researchCountry", async () => {
@@ -73,6 +76,15 @@ describe("POST /api/admin/countries/:code/refresh", () => {
     const response = await POST(makeRequest(), { params });
     expect(response.status).toBe(200);
     expect(mockResearchCountry).toHaveBeenCalledWith("IN", expect.objectContaining({ triggerType: "admin_refresh" }));
+  });
+
+  it("returns 429 when the admin is over the burst limit, and never calls researchCountry", async () => {
+    mockGetSession.mockResolvedValue({ user: { id: "u1", email: "admin@example.com", isAdmin: true } });
+    mockBurstLimit.mockResolvedValue(false);
+    const response = await POST(makeRequest(), { params });
+    expect(response.status).toBe(429);
+    expect(mockBurstLimit).toHaveBeenCalledWith("admin:country-refresh:u1");
+    expect(mockResearchCountry).not.toHaveBeenCalled();
   });
 
   it("rejects a country outside the researchable set with 400, before calling researchCountry", async () => {

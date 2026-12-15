@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 const load = vi.hoisted(() => ({ catalog: vi.fn(), provider: vi.fn(), allowed: vi.fn(async () => false) }));
 const session = { user: { isAdmin: false }, organization: { id: "org" } };
 
-vi.mock("./auth", () => ({ requireSession: async () => session, getSession: async () => session }));
+vi.mock("./auth", () => ({ requireSession: async () => session, requirePageSession: async () => session, getSession: async () => session }));
 vi.mock("./directory-access", () => ({ hasDirectoryAccess: load.allowed }));
 vi.mock("./provider-directory-catalog", () => ({ loadDirectoryCatalog: load.catalog, loadDirectoryProviderBySlug: load.provider }));
 vi.mock("./coming-soon", () => ({ isFeatureClosed: () => true }));

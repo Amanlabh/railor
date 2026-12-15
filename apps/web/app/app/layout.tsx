@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { loadProviderNavigation } from "@railor/core";
-import { getSession } from "../../lib/auth";
+import { getSession, loginPathFor } from "../../lib/auth";
 import { DEMO_EMAIL } from "../../lib/demo";
 import { getSavedCorridors } from "../../lib/org";
 import { shellWalletBalance } from "../../lib/wallet";
@@ -21,7 +21,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const session = await getSession();
   if (!session) {
     // The Convert currencies page is open to everyone, inside the same shell. Everything else asks them to sign in.
-    if ((await headers()).get("x-railor-path") !== GUEST_PATH) redirect("/login");
+    const path = (await headers()).get("x-railor-path");
+    if (path !== GUEST_PATH) redirect(loginPathFor(path));
     return (
       <AppShell guest isAdmin={false} orgName="" userEmail="" company={false} planUsage={{ name: "Free", used: 0, limit: 0, accessUntil: null }} palette={[]}>
         {children}

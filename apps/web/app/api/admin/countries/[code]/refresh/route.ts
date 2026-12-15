@@ -27,7 +27,7 @@ export async function POST(request: Request, { params }: Params) {
     return NextResponse.json({ error: "forbidden", message: "This action is restricted to Railor operators." }, { status: 403 });
   }
 
-  if (!checkBurstLimit(`admin:country-refresh:${session.user.id}`)) {
+  if (!(await checkBurstLimit(`admin:country-refresh:${session.user.id}`))) {
     return NextResponse.json({ error: "rate_limited", message: "Too many refresh requests. Slow down and retry shortly." }, { status: 429 });
   }
 

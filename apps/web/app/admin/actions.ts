@@ -123,7 +123,7 @@ export async function runUsageMaintenance() {
 export async function refreshCountryResearch(code: string, forceRefresh = false) {
   const session = await requireAdmin();
   if (!isResearchableCountry(code)) throw new Error("NOT_RESEARCHABLE");
-  if (!checkBurstLimit(`admin:country-refresh:${session.user.id}`)) throw new Error("RATE_LIMITED");
+  if (!(await checkBurstLimit(`admin:country-refresh:${session.user.id}`))) throw new Error("RATE_LIMITED");
 
   const report = await researchCountry(code, { triggerType: "admin_refresh", forceRefresh });
 

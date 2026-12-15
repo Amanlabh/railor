@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ChevronRight, Download, ListChecks, Search, SearchX } from "lucide-react";
 import { DecisionListQuery, listDecisions, listPolicies, loadProviderInputs } from "@railor/core";
-import { requireSession } from "../../../lib/auth";
+import { requirePageSession } from "../../../lib/auth";
 import { countPendingReviews } from "../../../lib/company-rules";
 import { CHECK_STATUSES, checkStatus, intentSummary } from "../../../lib/rule-checks";
 import { businessReviewContactEmail } from "../../../lib/business-verification";
@@ -20,7 +20,7 @@ export const metadata = { title: "Check history" };
 
 export const dynamic = "force-dynamic";
 export default async function DecisionsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const session = await requireSession(); if (!session.organization) return null;
+  const session = await requirePageSession(); if (!session.organization) return null;
   if (!hasCompanyAccess(session.organization, session.user.isAdmin)) return <div className="product-page"><CompanyGate feature="Rule checks" next="/app/decisions" contactEmail={businessReviewContactEmail()} /></div>;
   const org = session.organization.id;
   const params = await searchParams;

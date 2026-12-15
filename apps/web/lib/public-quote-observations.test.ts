@@ -31,7 +31,8 @@ describe("public quote persistence", () => {
     expect(await loadPublicQuoteObservations({ ...input, amount: 1001 }, now)).toEqual([]);
     expect(await loadPublicQuoteObservations({ ...input, context: { ...input.context!, paymentMethod: "wire" } }, now)).toEqual([]);
     expect(await loadPublicQuoteObservations(input, new Date(now.getTime() + 15 * 60_000))).toEqual([]);
-  });
+    // The first ensureMigrated() builds a whole in-memory database: 5–8 s on a busy machine, past the 5 s default.
+  }, 20_000);
 });
 
 describe("Ria public bank calculator", () => {

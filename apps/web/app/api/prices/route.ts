@@ -31,6 +31,8 @@ export async function GET(request: Request) {
     if (org && (!compact || query.get("intent") === "compare")) after(() => recordPriceCheck(org, session?.user.id ?? null, result).catch(() => undefined));
     return NextResponse.json(result);
   } catch (error) {
+    // Logged so a 502 here has a cause in the server logs; the visitor still gets the plain message.
+    console.error(`[prices] ${input.sourceCurrency}->${input.destinationCurrency} check failed:`, error);
     return NextResponse.json({ error: "Price comparison is temporarily unavailable. Please try again shortly." }, { status: 502 });
   }
 }

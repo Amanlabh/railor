@@ -1,6 +1,7 @@
 import "server-only";
 import { randomBytes, createHash } from "node:crypto";
 import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { cache } from "react";
 import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import { appOrigin, safeReturnPath } from "./security";
@@ -236,6 +237,22 @@ export const getSession = cache(async (): Promise<SessionContext | null> => {
 export async function requireSession(): Promise<SessionContext> {
   const session = await getSession();
   if (!session) throw new Error("UNAUTHENTICATED");
+  return session;
+}
+
+/** Where a signed-out visitor goes to sign in, coming back to the page they asked for. */
+export function loginPathFor(path: string | null | undefined): string {
+  const back = path ? safeReturnPath(path, "") : "";
+  return back && back !== "/" ? `/login?next=${encodeURIComponent(back)}` : "/login";
+}
+
+/**
+ * For pages. Next.js renders a page alongside its layout, so the layout's redirect does not stop the page:
+ * a page that called requireSession showed a signed-out visitor an error screen. This sends them to sign in.
+ */
+export async function requirePageSession(): Promise<SessionContext> {
+  const session = await getSession();
+  if (!session) redirect(loginPathFor((await headers()).get("x-railor-path")));
   return session;
 }
 

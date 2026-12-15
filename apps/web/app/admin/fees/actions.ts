@@ -29,7 +29,7 @@ export async function addFeePages(limit: number | null): Promise<{ message: stri
 
 export async function checkFeePagesNow(): Promise<{ message: string }> {
   const session = await requireAdmin();
-  if (!checkBurstLimit(`admin:fee-watch:${session.user.id}`)) return { message: "Please wait a minute before checking again." };
+  if (!(await checkBurstLimit(`admin:fee-watch:${session.user.id}`))) return { message: "Please wait a minute before checking again." };
   const result = await runFeeWatch({ limit: 10, budgetMs: 120_000 });
   if (result.status === "not_configured") return { message: "Set EXA_API_KEY or FIRECRAWL_API_KEY first." };
   await audit(session.user.id, "fee_watch.run", "fee_watch", { ...result });
