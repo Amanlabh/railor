@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   providerBySlug: vi.fn(),
   corridors: vi.fn(),
   summaries: vi.fn(),
+  inputs: vi.fn(),
+  reference: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("../../../lib/api-auth", async (importOriginal) => ({ ...(await importOriginal<typeof import("../../../lib/api-auth")>()), authenticate: mocks.authenticate }));
@@ -19,6 +21,8 @@ vi.mock("@railor/core", async (importOriginal) => ({
   loadProviderBySlug: mocks.providerBySlug,
   searchCorridors: mocks.corridors,
   loadProviderSummaries: mocks.summaries,
+  loadProviderInputs: mocks.inputs,
+  loadReferenceData: mocks.reference,
 }));
 
 const { GET, POST } = await import("./route");
@@ -113,6 +117,34 @@ describe("MCP protocol", () => {
 });
 
 describe("MCP tools", () => {
+  it("names providers it could not compare instead of dropping them", async () => {
+    mocks.providerBySlug.mockImplementation(async (slug: string) => slug === "wise" ? { provider: { slug: "wise", name: "Wise", hasApi: true, hasSandbox: true, lastVerifiedAt: null }, facets: [], products: [], requirements: [] } : null);
+    const result = await toolBody(await call("compare_providers", { providers: ["wise", "revolut"] }));
+    expect(result.data).toMatchObject({ not_found: ["revolut"], providers: [{ slug: "wise" }] });
+  });
+
+  it("lists the real providers that reach each country, and keeps non-stablecoins apart", async () => {
+    const facet = (destinationCountry: string, availability: string) => ({ destinationCountry, availability });
+    mocks.reference.mockResolvedValue({
+      countries: [{ code: "IN", name: "India", region: "South Asia" }, { code: "BR", name: "Brazil", region: "LATAM" }],
+      currencies: [{ code: "INR", name: "Indian Rupee" }],
+      assets: [{ symbol: "USDC", name: "USD Coin", peggedTo: "USD" }, { symbol: "BTC", name: "Bitcoin", peggedTo: null }],
+    });
+    mocks.inputs.mockResolvedValue([
+      { slug: "wise", isDemo: false, facets: [facet("IN", "supported"), facet("BR", "unsupported")] },
+      { slug: "skydo", isDemo: false, facets: [facet("IN", "partial")] },
+      { slug: "northwind-rails", isDemo: true, facets: [facet("BR", "supported")] },
+    ]);
+    expect((await toolBody(await call("get_supported_countries"))).data).toEqual({ countries: [
+      { code: "IN", name: "India", region: "South Asia", provider_count: 2, providers: ["skydo", "wise"] },
+      { code: "BR", name: "Brazil", region: "LATAM", provider_count: 0, providers: [] },
+    ] });
+    expect((await toolBody(await call("get_supported_currencies"))).data).toMatchObject({
+      stablecoins: [{ symbol: "USDC", pegged_to: "USD" }],
+      other_assets: [{ symbol: "BTC" }],
+    });
+  });
+
   it("keeps the synthetic demo providers out of every tool in production", async () => {
     vi.stubEnv("NODE_ENV", "production");
     try {

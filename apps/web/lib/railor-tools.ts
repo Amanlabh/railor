@@ -6,6 +6,7 @@ import {
   kycFor,
   loadChangeFeed,
   loadProviderBySlug,
+  loadProviderInputs,
   loadProviderSummaries,
   loadReferenceData,
   searchCorridors,
@@ -809,7 +810,11 @@ export async function callRailorTool(name: RailorToolName, args: Record<string, 
     case "compare_providers": {
       const slugs = (args.providers as string[]).slice(0, 4);
       const rows = await Promise.all(slugs.map((slug) => loadPublicProvider(slug)));
+      const notFound = slugs.filter((_, i) => !rows[i]);
       return {
+        ...(notFound.length
+          ? { not_found: notFound, note: "Railor has no capability profile for these slugs. Use search_providers for valid slugs; compare_prices may still price them." }
+          : {}),
         providers: rows.filter(Boolean).map((row) => ({
           slug: row!.provider.slug,
           name: row!.provider.name,
@@ -926,15 +931,31 @@ export async function callRailorTool(name: RailorToolName, args: Record<string, 
     }
 
     case "get_supported_countries": {
-      const { countries } = await loadReferenceData();
-      return { countries: countries.map((c) => ({ code: c.code, name: c.name, region: c.region })) };
+      const [{ countries }, inputs] = await Promise.all([loadReferenceData(), loadProviderInputs()]);
+      const reach = new Map<string, Set<string>>();
+      for (const provider of inputs) {
+        if (provider.isDemo) continue;
+        for (const facet of provider.facets) {
+          if (!facet.destinationCountry || (facet.availability !== "supported" && facet.availability !== "partial")) continue;
+          if (!reach.has(facet.destinationCountry)) reach.set(facet.destinationCountry, new Set());
+          reach.get(facet.destinationCountry)!.add(provider.slug);
+        }
+      }
+      return {
+        countries: countries.map((c) => {
+          const providers = [...(reach.get(c.code) ?? [])].sort();
+          return { code: c.code, name: c.name, region: c.region, provider_count: providers.length, providers };
+        }),
+      };
     }
 
     case "get_supported_currencies": {
       const { currencies, assets } = await loadReferenceData();
       return {
         fiat: currencies.map((c) => ({ code: c.code, name: c.name })),
-        stablecoins: assets.map((a) => ({ symbol: a.symbol, name: a.name, pegged_to: a.peggedTo })),
+        stablecoins: assets.filter((a) => a.peggedTo).map((a) => ({ symbol: a.symbol, name: a.name, pegged_to: a.peggedTo })),
+        // Indexed but not pegged to a currency (BTC, tokenised gold, yield-bearing tokens).
+        other_assets: assets.filter((a) => !a.peggedTo).map((a) => ({ symbol: a.symbol, name: a.name })),
       };
     }
 
