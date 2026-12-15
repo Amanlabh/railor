@@ -29,14 +29,14 @@ afterAll(async () => { await client.close(); });
 afterEach(() => { vi.unstubAllEnvs(); });
 
 describe("signup credit on first visit", () => {
-  it("grants $1.00 once across reloads and concurrent page loads", async () => {
+  it("grants the signup credit once across reloads and concurrent page loads", async () => {
     const { org, user } = await workspace("First visit");
     const results = await Promise.all(Array.from({ length: 5 }, () => wallet.shellWalletBalance(org, user)));
-    expect(results).toEqual([100, 100, 100, 100, 100]);
-    expect(await wallet.shellWalletBalance(org, user)).toBe(100);
+    expect(results).toEqual(Array(5).fill(database.SIGNUP_CREDIT_CENTS));
+    expect(await wallet.shellWalletBalance(org, user)).toBe(database.SIGNUP_CREDIT_CENTS);
     const entries = await wallet.listWalletEntries(org, "all");
     expect(entries).toHaveLength(1);
-    expect(entries[0]).toMatchObject({ kind: "signup_credit", label: "Signup credit", amountCents: 100, status: "completed" });
+    expect(entries[0]).toMatchObject({ kind: "signup_credit", label: "Signup credit", amountCents: database.SIGNUP_CREDIT_CENTS, status: "completed" });
   });
 
   it("shows the balance as the sum of history", async () => {
@@ -47,7 +47,7 @@ describe("signup credit on first visit", () => {
     const totals = await wallet.ensureWallet(org, user);
     const entries = await wallet.listWalletEntries(org, "all");
     expect(totals.balanceCents).toBe(entries.reduce((sum, e) => sum + e.amountCents, 0));
-    expect(totals).toMatchObject({ balanceCents: 3600, addedCents: 2500, creditsCents: 1100, usedCents: 0 });
+    expect(totals).toMatchObject({ balanceCents: database.SIGNUP_CREDIT_CENTS + 3500, addedCents: 2500, creditsCents: database.SIGNUP_CREDIT_CENTS + 1000, usedCents: 0 });
     expect(entries.map((e) => e.kind)).toEqual(["promo_credit", "top_up", "signup_credit"]);
   });
 });
@@ -115,16 +115,19 @@ describe("metered usage hook", () => {
     await wallet.ensureWallet(org, user);
     expect(wallet.WALLET_USAGE_PRICE_CENTS).toEqual({ price_check: null, payroll_sheet: null, daily_update: 1, whatsapp_alert: 1 });
     expect(await wallet.chargeWalletUsage(org, "price_check", { idempotencyKey: "r1" })).toEqual({ charged: false, reason: "not_metered" });
-    expect((await wallet.ensureWallet(org, user)).balanceCents).toBe(100);
+    expect((await wallet.ensureWallet(org, user)).balanceCents).toBe(database.SIGNUP_CREDIT_CENTS);
   });
 
   it("debits once per unit of work and stops at zero when a price is set", async () => {
     const { org, user } = await workspace("Metered");
     await wallet.ensureWallet(org, user);
     const prices = { ...wallet.WALLET_USAGE_PRICE_CENTS, price_check: 20 };
-    expect(await wallet.chargeWalletUsage(org, "price_check", { idempotencyKey: "req-1", prices })).toMatchObject({ charged: true, amountCents: 20, balanceCents: 80 });
-    expect(await wallet.chargeWalletUsage(org, "price_check", { idempotencyKey: "req-1", prices })).toMatchObject({ charged: true, balanceCents: 80 });
-    expect(await wallet.chargeWalletUsage(org, "price_check", { idempotencyKey: "req-2", units: 5, prices })).toEqual({ charged: false, reason: "insufficient_balance", balanceCents: 80 });
+    const left = database.SIGNUP_CREDIT_CENTS - 20;
+    expect(await wallet.chargeWalletUsage(org, "price_check", { idempotencyKey: "req-1", prices })).toMatchObject({ charged: true, amountCents: 20, balanceCents: left });
+    expect(await wallet.chargeWalletUsage(org, "price_check", { idempotencyKey: "req-1", prices })).toMatchObject({ charged: true, balanceCents: left });
+    // More units than the balance covers.
+    const units = Math.floor(left / 20) + 1;
+    expect(await wallet.chargeWalletUsage(org, "price_check", { idempotencyKey: "req-2", units, prices })).toEqual({ charged: false, reason: "insufficient_balance", balanceCents: left });
     const [latest] = await wallet.listWalletEntries(org, "all");
     expect(latest).toMatchObject({ kind: "usage", label: "Price check", amountCents: -20 });
     expect((await wallet.ensureWallet(org, user)).usedCents).toBe(20);
@@ -135,10 +138,16 @@ describe("agent answers", () => {
   it("takes the price of each mode before the run, and only once per question", async () => {
     const { org, user } = await workspace("Agent");
     await wallet.ensureWallet(org, user);
-    expect(await wallet.chargeAgentAnswer(org, user, "q-1", "sunday")).toMatchObject({ ok: true, balanceCents: 41 });
-    expect(await wallet.chargeAgentAnswer(org, user, "q-1", "sunday")).toMatchObject({ ok: true, created: false, balanceCents: 41 });
-    expect(await wallet.chargeAgentAnswer(org, user, "q-2", "metabolic")).toMatchObject({ ok: true, balanceCents: 31 });
-    expect(await wallet.chargeAgentAnswer(org, user, "q-3", "sunday")).toEqual({ ok: false, reason: "insufficient_balance", balanceCents: 31 });
+    const start = database.SIGNUP_CREDIT_CENTS;
+    expect(await wallet.chargeAgentAnswer(org, user, "q-1", "sunday")).toMatchObject({ ok: true, balanceCents: start - 59 });
+    expect(await wallet.chargeAgentAnswer(org, user, "q-1", "sunday")).toMatchObject({ ok: true, created: false, balanceCents: start - 59 });
+    // Spend down with Metabolic Fast answers (10 cents) until a Sunday answer (59 cents) no longer fits.
+    let balance = start - 59;
+    for (let n = 2; balance >= 59; n++) {
+      balance -= 10;
+      expect(await wallet.chargeAgentAnswer(org, user, `q-${n}`, "metabolic")).toMatchObject({ ok: true, balanceCents: balance });
+    }
+    expect(await wallet.chargeAgentAnswer(org, user, "q-last", "sunday")).toEqual({ ok: false, reason: "insufficient_balance", balanceCents: balance });
     const [latest] = await wallet.listWalletEntries(org, "all");
     expect(latest).toMatchObject({ kind: "usage", label: "Metabolic Fast", amountCents: -10 });
   });
@@ -149,7 +158,7 @@ describe("agent answers", () => {
     await wallet.chargeAgentAnswer(org, user, "q-9", "sunday");
     await wallet.refundAgentAnswer(org, user, "q-9", "sunday");
     await wallet.refundAgentAnswer(org, user, "q-9", "sunday");
-    expect(await wallet.ensureWallet(org, user)).toMatchObject({ balanceCents: 100, usedCents: 0, creditsCents: 100 });
+    expect(await wallet.ensureWallet(org, user)).toMatchObject({ balanceCents: database.SIGNUP_CREDIT_CENTS, usedCents: 0, creditsCents: database.SIGNUP_CREDIT_CENTS });
     const [latest] = await wallet.listWalletEntries(org, "all");
     expect(latest).toMatchObject({ kind: "refund", label: "Refund · Sunday Brief", amountCents: 59 });
   });

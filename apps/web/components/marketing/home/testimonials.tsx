@@ -21,7 +21,7 @@ export function TestimonialsSection({ items = TESTIMONIALS }: { items?: Testimon
   const visible = items.filter((item) => !item.sample || process.env.NODE_ENV !== "production");
   if (!visible.length) return null;
   return (
-    <section className={home.section} aria-labelledby="voices-title">
+    <section className={`${home.section} ${styles.section}`} aria-labelledby="voices-title">
       <div className={home.container}>
         <div className={home.head}>
           <div>

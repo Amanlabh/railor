@@ -24,3 +24,5 @@
 @media (hover: hover) and (pointer: fine) {
   .card:hover { box-shadow: var(--shadow-lift); }
 }
+/* Desktop and tablet only: on a phone the quotes are a long scroll between the parts people came for. */
+@media (max-width: 767px) { .section { display: none; } }

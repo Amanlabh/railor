@@ -57,7 +57,7 @@ describe("signup credit", () => {
     assert.equal(history.length, 1);
     assert.equal(history[0]!.label, "Signup credit");
     assert.equal(history[0]!.amountCents, SIGNUP_CREDIT_CENTS);
-    assert.equal(await walletBalanceCents(db, o), 100);
+    assert.equal(await walletBalanceCents(db, o), SIGNUP_CREDIT_CENTS);
   });
 
   it("collapses concurrent first visits to one grant", async () => {

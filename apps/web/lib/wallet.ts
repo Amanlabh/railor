@@ -27,7 +27,7 @@ import {
 import { AGENT_PRICE_CENTS, AGENT_PRICE_LABEL, type AgentPriceKey } from "./agent-pricing";
 
 /**
- * Totals for a workspace, granting the one-time $1.00 signup credit on the
+ * Totals for a workspace, granting the one-time signup credit (SIGNUP_CREDIT_CENTS) on the
  * first signed-in visit. Called on every app page (the sidebar pill), so the
  * common path is a single read; the grant is an idempotent insert.
  */

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SIGNUP_CREDIT_CENTS } from "@railor/database";
 
 const mocks = vi.hoisted(() => ({ session: vi.fn(), save: vi.fn(), materialize: vi.fn(), redirect: vi.fn(), wallet: vi.fn() }));
 vi.mock("../../lib/auth", () => ({ requireSession: mocks.session }));
@@ -34,8 +35,8 @@ describe("onboarding completion", () => {
     await expect(actions.completeOnboarding(answers)).rejects.toThrow("Workspace unavailable");
     expect(mocks.save).not.toHaveBeenCalled();
   });
-  it("credits $10 the first time and says so", async () => {
-    expect(await actions.completeOnboarding(answers)).toMatchObject({ creditCents: 100 });
+  it("credits the signup amount the first time and says so", async () => {
+    expect(await actions.completeOnboarding(answers)).toMatchObject({ creditCents: SIGNUP_CREDIT_CENTS });
     expect(mocks.wallet).toHaveBeenCalledWith("org-test", "user-test");
   });
   it("does not announce a credit when onboarding is redone", async () => {
