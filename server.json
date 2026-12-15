@@ -3,13 +3,18 @@
   "name": "xyz.railor/railor",
   "title": "Railor",
   "description": "Read-only: compare money transfer and stablecoin prices, provider coverage and requirements.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "websiteUrl": "https://www.railor.xyz/docs/mcp",
   "repository": {
     "url": "https://github.com/anshitraj/railor",
     "source": "github"
   },
-  "icons": [{ "src": "https://www.railor.xyz/icon.png", "mimeType": "image/png" }],
+  "icons": [
+    {
+      "src": "https://www.railor.xyz/icon.png",
+      "mimeType": "image/png"
+    }
+  ],
   "remotes": [
     {
       "type": "streamable-http",
@@ -17,12 +22,15 @@
       "headers": [
         {
           "name": "Authorization",
-          "description": "A Railor API key as a bearer token. Not needed when the client signs in with OAuth.",
+          "description": "Optional Railor API key as a bearer token, for higher limits. Public tools work without one.",
           "isRequired": false,
           "isSecret": true,
           "value": "Bearer {api_key}",
           "variables": {
-            "api_key": { "description": "Railor API key (rail_test_… or rail_live_…).", "isSecret": true }
+            "api_key": {
+              "description": "Railor API key (rail_test_… or rail_live_…).",
+              "isSecret": true
+            }
           }
         }
       ]

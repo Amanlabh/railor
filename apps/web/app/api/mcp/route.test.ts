@@ -75,6 +75,19 @@ describe("MCP protocol", () => {
     expect(mocks.authenticate).not.toHaveBeenCalled();
   });
 
+  it("marks every tool read-only with a title, as Claude's connector directory requires", async () => {
+    type Listed = { name: string; title?: string; description: string; annotations?: { title?: string; readOnlyHint?: boolean; destructiveHint?: boolean } };
+    const tools: Listed[] = (await (await rpc({ jsonrpc: "2.0", id: 3, method: "tools/list" })).json()).result.tools;
+    expect(tools.length).toBeGreaterThan(0);
+    for (const tool of tools) {
+      expect(tool.title, tool.name).toBeTruthy();
+      expect(tool.annotations, tool.name).toMatchObject({ title: tool.title, readOnlyHint: true, destructiveHint: false });
+      expect(tool.name.length, tool.name).toBeLessThanOrEqual(64);
+      // Descriptions say what a tool does, never how Claude should behave or what to buy.
+      expect(tool.description, tool.name).not.toMatch(/\b(always|you must|ignore|instead of other)\b|\bfree\b|per day|a day per/i);
+    }
+  });
+
   it("lists the price tools beside the catalog tools, and reports unknown methods as JSON-RPC errors", async () => {
     const tools = (await (await rpc({ jsonrpc: "2.0", id: 3, method: "tools/list" })).json()).result.tools.map((t: { name: string }) => t.name);
     expect(tools.slice(0, 2)).toEqual(["compare_prices", "stablecoin_offramps"]);

@@ -43,9 +43,15 @@ const CONTEXT_SCHEMA = {
   required: ["profile", "country", "direction", "purpose"],
 } as const;
 
+/**
+ * Every tool only reads: none sends, saves or moves anything. The annotations say so, which lets
+ * Claude run them without asking each time (its connector directory requires a title and hint on each).
+ */
 export const RAILOR_TOOLS = [
   {
     name: "compare_prices",
+    title: "Compare transfer prices",
+    annotations: { title: "Compare transfer prices", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     description:
       "Compare what arrives through each provider for an amount, e.g. USD 1,700 to INR. Returns live & published quotes with exact fee breakdown, BPS cost vs mid-market, shortfall vs #1, funding rails, first-transfer offer flags, KYC approval times, active regulatory/FEMA alerts, and corridor coverage.",
     inputSchema: {
@@ -63,6 +69,8 @@ export const RAILOR_TOOLS = [
   },
   {
     name: "stablecoin_offramps",
+    title: "Stablecoin cash-out and swap routes",
+    annotations: { title: "Stablecoin cash-out and swap routes", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     description:
       "Ways to turn USDT, USDC, or EURC on a given network into money in a bank (INR, EUR, USD, GBP, etc.) OR swap between USDC/USDT/EURC via live DEX quotes (Jupiter on Solana, KyberSwap on Ethereum/Base/Avalanche, including EURC→USDC and USDC→EURC): Indian exchanges with live sell prices after published fees and 1% TDS, compliance/ED alerts, plus collection and issuer routes. Railor never treats a stablecoin as 1 USD.",
     inputSchema: {
@@ -78,8 +86,10 @@ export const RAILOR_TOOLS = [
   },
   {
     name: "check_provider_price",
+    title: "Check one provider's price",
+    annotations: { title: "Check one provider's price", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     description:
-      "Free: what arrives through one named provider for one amount, with its fee, rate and source. No ranking and no other providers; use compare_prices to compare. 100 a day per account.",
+      "What arrives through one named provider for one amount, with its fee, rate and source. No ranking and no other providers; use compare_prices to compare several.",
     inputSchema: {
       type: "object",
       required: ["provider", "source_currency", "destination_currency", "amount"],
@@ -95,6 +105,8 @@ export const RAILOR_TOOLS = [
   },
   {
     name: "search_corridors",
+    title: "Search payment corridors",
+    annotations: { title: "Search payment corridors", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     description:
       "Evaluate every mapped provider against a corridor (entity jurisdiction, asset, network, destination country/currency, rail). Returns a verdict, reason, confidence and evidence per provider.",
     inputSchema: {
@@ -113,6 +125,8 @@ export const RAILOR_TOOLS = [
   },
   {
     name: "check_eligibility",
+    title: "Check provider eligibility",
+    annotations: { title: "Check provider eligibility", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     description:
       "Check whether one named provider can serve a corridor, and explain precisely why or why not.",
     inputSchema: {
@@ -131,6 +145,8 @@ export const RAILOR_TOOLS = [
   },
   {
     name: "search_providers",
+    title: "Search providers",
+    annotations: { title: "Search providers", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     description: "List mapped providers, optionally filtered by product, asset or network.",
     inputSchema: {
       type: "object",
@@ -143,6 +159,8 @@ export const RAILOR_TOOLS = [
   },
   {
     name: "compare_providers",
+    title: "Compare providers",
+    annotations: { title: "Compare providers", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     description: "Compare 2–4 providers across coverage, products, requirements and freshness.",
     inputSchema: {
       type: "object",
@@ -152,6 +170,8 @@ export const RAILOR_TOOLS = [
   },
   {
     name: "get_provider_capabilities",
+    title: "Get provider capabilities",
+    annotations: { title: "Get provider capabilities", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     description: "Full normalized capability set for one provider, with evidence per claim.",
     inputSchema: {
       type: "object",
@@ -161,6 +181,8 @@ export const RAILOR_TOOLS = [
   },
   {
     name: "get_provider_changes",
+    title: "Get provider changes",
+    annotations: { title: "Get provider changes", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     description: "Detected changes for a provider, newest first, with review status.",
     inputSchema: {
       type: "object",
@@ -169,6 +191,8 @@ export const RAILOR_TOOLS = [
   },
   {
     name: "get_kyb_requirements",
+    title: "Get KYC/KYB requirements",
+    annotations: { title: "Get KYC/KYB requirements", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     description: "Normalized KYC/KYB onboarding documents, exact approval times, and disclosed verification partners a provider publishes.",
     inputSchema: {
       type: "object",
@@ -183,11 +207,15 @@ export const RAILOR_TOOLS = [
   },
   {
     name: "get_supported_countries",
+    title: "List supported countries",
+    annotations: { title: "List supported countries", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     description: "Countries indexed by Railor, with the providers that reach them.",
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "get_supported_currencies",
+    title: "List supported currencies",
+    annotations: { title: "List supported currencies", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     description: "Fiat currencies and stablecoins indexed by Railor.",
     inputSchema: { type: "object", properties: {} },
   },

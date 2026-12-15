@@ -39,7 +39,7 @@ export function mcpServerCard() {
         headers: [
           {
             name: "Authorization",
-            description: "A Railor API key as a bearer token. Not needed when the client signs in with OAuth.",
+            description: "Optional Railor API key as a bearer token, for higher limits. Public tools work without one.",
             isRequired: false,
             isSecret: true,
             value: "Bearer {api_key}",
