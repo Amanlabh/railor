@@ -88,15 +88,19 @@ describe("sign-in to the first authenticated API request", () => {
     expect(usedKey.lastUsedAt).toBeInstanceOf(Date);
     const usage = await state.db.select().from(db.apiUsage).where(eq(db.apiUsage.apiKeyId, key.id));
     expect(usage).toHaveLength(1); expect(usage[0]).toMatchObject({ status: 200, endpoint: "/v1/corridors/search" });
-    // A coverage lookup is free: it does not use the plan's requests.
-    expect(await getWorkspaceApiUsage(org.id)).toMatchObject({ used: 0 });
+    // Every request is free and counts once, toward the month and toward today's free-tier limit.
+    expect(await getWorkspaceApiUsage(org.id)).toMatchObject({ used: 1, today: 1, tier: "free" });
+    expect(response.headers.get("RateLimit-Limit")).toBe("20");
+    expect(response.headers.get("X-RateLimit-Remaining-Day")).toBe("999");
 
-    await state.db.update(db.apiKeys).set({ monthlyRequestCap: 1 }).where(eq(db.apiKeys.id, key.id));
+    // An owner's own cap on one key still holds.
+    await state.db.update(db.apiKeys).set({ monthlyRequestCap: 2 }).where(eq(db.apiKeys.id, key.id));
     const monitors = () => listMonitors(new Request("https://www.railor.xyz/v1/watchlists", { headers: { Authorization: `Bearer ${prepared.secret}` } }));
     expect((await monitors()).status).toBe(200);
-    expect(await getWorkspaceApiUsage(org.id)).toMatchObject({ used: 1 });
+    expect(await getWorkspaceApiUsage(org.id)).toMatchObject({ used: 2 });
     const capped = await monitors(); expect(capped.status).toBe(429);
     expect(await capped.json()).toMatchObject({ error: { code: "quota_exceeded" } });
+    await state.db.update(db.apiKeys).set({ monthlyRequestCap: null }).where(eq(db.apiKeys.id, key.id));
     expect((await search(request())).status).toBe(200);
     expect(await revokeKey(key.id)).toMatchObject({ ok: true });
     const revoked = await search(request()); expect(revoked.status).toBe(401);

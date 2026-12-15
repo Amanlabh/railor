@@ -1,8 +1,8 @@
-import { NextResponse } from "next/server";
 import { getDefaultActivePolicy, getActivePolicyVersion, getPolicy, persistDecision, runDecisionEngine, listDecisions, DecisionListQuery } from "@railor/core";
 import type { PolicyRules } from "@railor/types";
 import { z } from "zod";
 import { ApiError, authenticate, recordUsage, type ApiContext } from "../../../lib/api-auth";
+import { apiJson } from "../../../lib/v1";
 import { buildFetchQuote, parsePaymentIntentBody, serializeDecisionById } from "../../../lib/decisions";
 
 export const runtime = "nodejs";
@@ -69,13 +69,13 @@ export async function POST(request: Request) {
     const payload = await serializeDecisionById(context.organizationId, created.id);
 
     await recordUsage(context, "/v1/decisions", "POST", 200, Date.now() - started);
-    return NextResponse.json({ ...payload, request_id: context.requestId });
+    return apiJson(context, { ...payload, request_id: context.requestId });
   } catch (error) {
     const known = error instanceof Error && ["proposed_executor_required", "executor_requires_enforce_mode", "provider_not_found"].includes(error.message);
     const status = error instanceof ApiError ? error.status : error instanceof z.ZodError || known ? 400 : 500;
     const code = error instanceof ApiError ? error.code : known ? (error as Error).message : status === 400 ? "invalid_request" : "internal_error";
     await recordUsage(context, "/v1/decisions", "POST", status, Date.now() - started);
-    return NextResponse.json({ object: "error", error: { code, message: error instanceof ApiError ? error.message : status === 400 ? "Check the request fields, mode and proposed provider." : "Unable to create the decision. Please retry." } }, { status });
+    return apiJson(context, { object: "error", error: { code, message: error instanceof ApiError ? error.message : status === 400 ? "Check the request fields, mode and proposed provider." : "Unable to create the decision. Please retry." } }, { status }, error);
   }
 }
 
@@ -88,11 +88,11 @@ export async function GET(request: Request) {
       before: params.get("before") ?? undefined, beforeId: params.get("before_id") ?? undefined, limit: params.get("limit") ?? undefined });
     const rows = await listDecisions(context.organizationId, query);
     await recordUsage(context, "/v1/decisions", "GET", 200, Date.now() - started);
-    return NextResponse.json({ object: "list", request_id: context.requestId,
+    return apiJson(context, { object: "list", request_id: context.requestId,
       data: rows.map((d) => ({ id: d.id, status: d.status, mode: d.mode, provider: d.proposedExecutor ?? d.recommendedProviderSlug, intent: d.intentSnapshot, evaluated_at: d.evaluatedAt.toISOString(), decision_hash: d.decisionHash })),
       next: rows.length === query.limit ? { before: rows.at(-1)!.evaluatedAt.toISOString(), before_id: rows.at(-1)!.id } : null });
   } catch (error) {
     const status = error instanceof ApiError ? error.status : error instanceof z.ZodError ? 400 : 500;
-    return NextResponse.json({ error: error instanceof ApiError ? error.code : status === 400 ? "invalid_request" : "internal_error" }, { status });
+    return apiJson(context, { error: error instanceof ApiError ? error.code : status === 400 ? "invalid_request" : "internal_error" }, { status });
   }
 }

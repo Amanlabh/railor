@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { evaluateProvider, loadProviderInputs } from "@railor/core";
 import { CorridorQuery } from "@railor/types";
 import {
@@ -10,6 +9,7 @@ import {
   snake,
   type ApiContext,
 } from "../../../lib/api-auth";
+import { apiJson } from "../../../lib/v1";
 import { getSatisfiedRequirements } from "../../../lib/org";
 
 export const runtime = "nodejs";
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
   const started = Date.now();
   let context: ApiContext | null = null;
   try {
-    context = await authenticate(request, { meter: "lookup" });
+    context = await authenticate(request);
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
 
     const { provider: providerSlug, satisfied_requirements: override, ...rest } = body;
@@ -128,13 +128,11 @@ export async function POST(request: Request) {
     };
 
     await recordUsage(context, "/v1/eligibility", "POST", 200, Date.now() - started);
-    return NextResponse.json(payload);
+    return apiJson(context, payload);
   } catch (error) {
     const { status, code, message } = normalizeApiError(error, context?.requestId);
     await recordUsage(context, "/v1/eligibility", "POST", status, Date.now() - started);
-    return NextResponse.json(
-      { object: "error", request_id: context?.requestId, error: { code, message } },
-      { status },
-    );
+    return apiJson(context, { object: "error", request_id: context?.requestId, error: { code, message } },
+      { status }, error);
   }
 }

@@ -1,5 +1,5 @@
-import { NextResponse } from "next/server";
 import { authenticate, recordUsage, normalizeApiError, type ApiContext } from "../../../../../lib/api-auth";
+import { apiJson } from "../../../../../lib/v1";
 import {
   getOwnedWatchlist,
   listWatchlistAlerts,
@@ -23,7 +23,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const rows = await listWatchlistAlerts(context.organizationId, row.id, limit);
 
     await recordUsage(context, "/v1/watchlists/:id/alerts", "GET", 200, Date.now() - started);
-    return NextResponse.json({
+    return apiJson(context, {
       object: "list",
       request_id: context.requestId,
       data: rows.map(serializeAlert),
@@ -32,9 +32,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   } catch (error) {
     const { status, code, message } = normalizeApiError(error, context?.requestId);
     await recordUsage(context, "/v1/watchlists/:id/alerts", "GET", status, Date.now() - started);
-    return NextResponse.json(
-      { object: "error", request_id: context?.requestId, error: { code, message } },
-      { status },
-    );
+    return apiJson(context, { object: "error", request_id: context?.requestId, error: { code, message } },
+      { status }, error);
   }
 }

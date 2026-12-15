@@ -1,5 +1,5 @@
-import { NextResponse } from "next/server";
 import { ApiError, authenticate, recordUsage, normalizeApiError, type ApiContext } from "../../../../lib/api-auth";
+import { apiJson } from "../../../../lib/v1";
 import { serializeDecisionById } from "../../../../lib/decisions";
 
 export const runtime = "nodejs";
@@ -18,10 +18,10 @@ export async function GET(request: Request, { params }: Params) {
     if (!payload) throw new ApiError(404, "decision_not_found", "No decision with that id for this organization.");
 
     await recordUsage(context, "/v1/decisions/:id", "GET", 200, Date.now() - started);
-    return NextResponse.json({ ...payload, request_id: context.requestId });
+    return apiJson(context, { ...payload, request_id: context.requestId });
   } catch (error) {
     const { status, code, message } = normalizeApiError(error, context?.requestId);
     await recordUsage(context, "/v1/decisions/:id", "GET", status, Date.now() - started);
-    return NextResponse.json({ object: "error", request_id: context?.requestId, error: { code, message } }, { status });
+    return apiJson(context, { object: "error", request_id: context?.requestId, error: { code, message } }, { status }, error);
   }
 }

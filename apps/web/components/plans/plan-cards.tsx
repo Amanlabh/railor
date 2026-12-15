@@ -4,7 +4,7 @@ import { channelConfigured } from "../../lib/messaging";
 import { availableMethods } from "../../lib/billing/config";
 import { WALLET_USAGE_PRICE_CENTS } from "../../lib/wallet";
 import { agentPrice } from "../../lib/agent-pricing";
-import { COMPARISON_PRICE_USD, FREE_LOOKUPS_PER_DAY, FREE_PROVIDER_CHECKS_PER_DAY, PLAN_LIMITS, PLAN_PRICES, planName, type PaidPlan, type Plan } from "../../lib/plans";
+import { API_TIERS, apiTierFor, PLAN_LIMITS, PLAN_PRICES, planName, type PaidPlan, type Plan } from "../../lib/plans";
 import styles from "./plan-cards.module.css";
 
 const n = (value: number) => value.toLocaleString("en-US");
@@ -29,13 +29,14 @@ export function PlanCards({ current, action, forSale = [] }: {
   forSale?: PaidPlan[];
 }) {
   const topUp = availableMethods("top_up");
-  const included = PLAN_LIMITS[current ?? "free"].apiRequests;
   const comparison = [
     ["Email alerts", "Weekly", "Daily, weekly or smart", "Daily, weekly or smart"],
     ["Comparison exports", "—", "Included", "Included"],
     ["Provider accounts", "—", "Included", "Included"],
     ["Shared team routes", "—", "—", "Included"],
     ["Payment audit and payroll pricing", "—", "—", "Verified companies"],
+    ["API speed", ...subscriptions.map(({ id }) => { const tier = API_TIERS[apiTierFor(id)]; return `${n(tier.perMinute)} / min · ${n(tier.perDay)} / day`; })],
+    ["Google-verified prices in the API", "—", "—", "Included"],
   ];
   return (
     <div className={styles.wrap}>
@@ -60,23 +61,23 @@ export function PlanCards({ current, action, forSale = [] }: {
                 `${limits.savedPairs} saved transfers`,
                 `${limits.savedCorridors} saved routes`,
                 limits.monitors === 1 ? "1 route monitor" : `${limits.monitors} route monitors`,
-                `${n(limits.apiRequests)} API requests / mo`,
+                `API: ${n(API_TIERS[apiTierFor(id)].perMinute)} / min, ${n(API_TIERS[apiTierFor(id)].perDay)} / day`,
               ]} />
             </section>
           );
         })}
         <section className={styles.card} data-plan="usage">
           <div className={styles.top}><Code2 size={26} aria-hidden /></div>
-          <h2>Pay per use</h2>
-          <p className={styles.price}>${COMPARISON_PRICE_USD}<small>/ comparison</small></p>
-          <p className={styles.who}>API access without a subscription</p>
+          <h2>Free API</h2>
+          <p className={styles.price}>$0<small>/ forever</small></p>
+          <p className={styles.who}>For apps, scripts and AI agents</p>
           <div className={styles.action}>{action("developer")}</div>
           <Features items={[
-            `${n(included)} included each month`,
-            "All providers in one call",
-            `${FREE_PROVIDER_CHECKS_PER_DAY} free single-provider checks per day`,
-            `${n(FREE_LOOKUPS_PER_DAY)} free lookups per day`,
-            "No price found, no charge",
+            "Every provider in one call",
+            `No key: ${API_TIERS.anonymous.perMinute} / min, ${n(API_TIERS.anonymous.perDay)} / day`,
+            `Free key: ${API_TIERS.free.perMinute} / min, ${n(API_TIERS.free.perDay)} / day`,
+            `Business: ${API_TIERS.business.perMinute} / min, ${n(API_TIERS.business.perDay)} / day`,
+            "MCP for ChatGPT, Claude and agents",
           ]} />
         </section>
       </div>
@@ -94,12 +95,11 @@ export function PlanCards({ current, action, forSale = [] }: {
           {Array.from({length: 24}, (_, i) => <path key={i} d={`M0 ${155+i*3} C220 ${155-i*6} 260 ${-55+i*10} 610 ${i*4-10}`} />)}
         </svg>
         <Building2 aria-hidden size={32} strokeWidth={1.5}/>
-        <div><h2>Custom Enterprise</h2><p>Custom volume, pricing feeds, invoicing and a dedicated contact.</p></div>
+        <div><h2>Custom Enterprise</h2><p>{n(API_TIERS.enterprise.perMinute)}+ API requests a minute, pricing feeds, invoicing and a dedicated contact.</p></div>
         {action("enterprise")}
       </section>
       <details className={styles.usage}>
         <summary><Wallet size={18} aria-hidden />Pay per use with your wallet <ChevronDown size={16} aria-hidden /></summary>
-        <p>After your {n(included)} included monthly requests, each API comparison costs ${COMPARISON_PRICE_USD}. Use REST or MCP.</p>
         <p>Sunday answers from {agentPrice("sunday")} · Metabolic answers from {agentPrice("metabolic")} · Daily email updates {walletPrice("daily_update")} each. Failed answers are free.</p>
         <p>On paid plans, WhatsApp alerts cost {walletPrice("whatsapp_alert")} each{channelConfigured("whatsapp") ? "." : " (coming soon)."} {channelConfigured("telegram") && "Telegram alerts are free."}</p>
         {topUp.card || topUp.usdc ? <Link href="/app/wallet">Open wallet →</Link> : <p>Wallet top-ups are coming soon.</p>}

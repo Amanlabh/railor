@@ -11,10 +11,10 @@ const Body = PriceBody.omit({ includeMarket: true }).extend({ provider: z.string
 
 /**
  * POST /v1/prices/provider — { provider, source_currency, destination_currency, amount, destination_country?, context? }.
- * Free (100 a day per account): one provider's price, without the comparison.
+ * Free, with or without a key: one provider's price, without the comparison.
  */
 export const POST = v1Route("/v1/prices/provider", "POST", async (context, request) => {
   const { provider, ...input } = Body.parse(camelTop(await jsonBody(request)));
   if (input.sourceCurrency === input.destinationCurrency) throw new ApiError(400, "invalid_request", "Pick two different currencies.");
   return { body: { object: "provider_price", ...await providerPrice(context.organizationId, provider, input) } };
-}, { meter: "provider_check" });
+}, { anonymous: true });

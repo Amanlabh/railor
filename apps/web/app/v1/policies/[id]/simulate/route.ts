@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
 import { getActivePolicyVersion, getPolicy, getPolicyVersion, simulatePolicy } from "@railor/core";
 import { PolicyRules } from "@railor/types";
 import { ApiError, authenticate, recordUsage, normalizeApiError, snake, type ApiContext } from "../../../../../lib/api-auth";
+import { apiJson } from "../../../../../lib/v1";
 import { parsePaymentIntentBody } from "../../../../../lib/decisions";
 
 export const runtime = "nodejs";
@@ -64,7 +64,7 @@ export async function POST(request: Request, { params }: Params) {
     );
 
     await recordUsage(context, "/v1/policies/:id/simulate", "POST", 200, Date.now() - started);
-    return NextResponse.json({
+    return apiJson(context, {
       object: "policy_simulation",
       request_id: context.requestId,
       version_id_a: resolvedA.id,
@@ -74,6 +74,6 @@ export async function POST(request: Request, { params }: Params) {
   } catch (error) {
     const { status, code, message } = normalizeApiError(error, context?.requestId);
     await recordUsage(context, "/v1/policies/:id/simulate", "POST", status, Date.now() - started);
-    return NextResponse.json({ object: "error", request_id: context?.requestId, error: { code, message } }, { status });
+    return apiJson(context, { object: "error", request_id: context?.requestId, error: { code, message } }, { status }, error);
   }
 }

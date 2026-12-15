@@ -2,7 +2,7 @@ import { Card, CodeSample, TechnologyLogo } from "@railor/ui";
 import { DocsHeader } from "../../../../components/docs/docs-header";
 import { getSession } from "../../../../lib/auth";
 import { getOrgTestKey } from "../../../../lib/org";
-import { COMPARISON_PRICE_USD, FREE_LOOKUPS_PER_DAY, FREE_PROVIDER_CHECKS_PER_DAY } from "../../../../lib/plans";
+import { API_TIERS } from "../../../../lib/plans";
 import { pageMetadata } from "../../../../lib/seo";
 
 export const metadata = pageMetadata({
@@ -130,11 +130,11 @@ bearer_token_env_var = "RAILOR_KEY"`,
           </p>
         </Card>
         <p className="text-[13px] text-[var(--color-muted)]">
-          Every request needs credentials: an API key, or an OAuth token from signing in. A request with neither gets a{" "}
-          <code>401</code> whose <code>WWW-Authenticate</code> header points at the OAuth discovery document.{" "}
-          <code>compare_prices</code> and <code>stablecoin_offramps</code> each count as one comparison: from the plan first,
-          then ${COMPARISON_PRICE_USD} from the wallet, and free when they return no price. <code>check_provider_price</code> is
-          free {FREE_PROVIDER_CHECKS_PER_DAY} times a day, and the other tools are free {FREE_LOOKUPS_PER_DAY.toLocaleString("en-US")} times a day.
+          No credentials are needed: in ChatGPT or Claude, add the connector with no authentication and every tool works,
+          at {API_TIERS.anonymous.perMinute} calls a minute and {API_TIERS.anonymous.perDay.toLocaleString("en-US")} a day per network address. ChatGPT and Claude call from addresses OpenAI and Anthropic publish, so their users share a larger allowance instead: {API_TIERS.agent.perMinute} a minute and {API_TIERS.agent.perDay.toLocaleString("en-US")} a day.
+          An API key or an OAuth sign-in uses your workspace&apos;s speed instead: {API_TIERS.free.perMinute} a minute and{" "}
+          {API_TIERS.free.perDay.toLocaleString("en-US")} a day on a free key, {API_TIERS.business.perMinute} and{" "}
+          {API_TIERS.business.perDay.toLocaleString("en-US")} on Business. Every tool is free; over the limit, the tool answers with how long to wait.
         </p>
       </section>
     </>

@@ -1,17 +1,17 @@
 /**
  * What each plan includes. Price checks are free on every plan, signed in or
- * not; plans add saved state, alerts, monitoring and API volume.
+ * not; plans add saved state, alerts, monitoring and API speed (see API_TIERS).
  *
- * "founding" is the original $29 plan. It keeps working with Business limits
- * and its original 100,000 API calls, so nobody who paid early loses anything.
+ * "founding" is the original $29 plan. It keeps Business limits, so nobody who
+ * paid early loses anything.
  */
 export const PLAN_LIMITS = {
-  free: { savedCorridors: 3, savedPairs: 12, rateAlerts: 1, monitors: 1, apiRequests: 100, emailAlerts: false, messageAlerts: false, comparisonExports: false, providerConnections: false },
-  plus: { savedCorridors: 25, savedPairs: 50, rateAlerts: 25, monitors: 10, apiRequests: 600, emailAlerts: true, messageAlerts: true, comparisonExports: true, providerConnections: true },
-  pro: { savedCorridors: 25, savedPairs: 50, rateAlerts: 25, monitors: 10, apiRequests: 3_000, emailAlerts: true, messageAlerts: true, comparisonExports: true, providerConnections: true },
-  business: { savedCorridors: 50, savedPairs: 200, rateAlerts: 100, monitors: 25, apiRequests: 10_000, emailAlerts: true, messageAlerts: true, comparisonExports: true, providerConnections: true },
-  scale: { savedCorridors: 100, savedPairs: 400, rateAlerts: 200, monitors: 50, apiRequests: 50_000, emailAlerts: true, messageAlerts: true, comparisonExports: true, providerConnections: true },
-  founding: { savedCorridors: 50, savedPairs: 200, rateAlerts: 100, monitors: 25, apiRequests: 100_000, emailAlerts: true, messageAlerts: true, comparisonExports: true, providerConnections: true },
+  free: { savedCorridors: 3, savedPairs: 12, rateAlerts: 1, monitors: 1, emailAlerts: false, messageAlerts: false, comparisonExports: false, providerConnections: false },
+  plus: { savedCorridors: 25, savedPairs: 50, rateAlerts: 25, monitors: 10, emailAlerts: true, messageAlerts: true, comparisonExports: true, providerConnections: true },
+  pro: { savedCorridors: 25, savedPairs: 50, rateAlerts: 25, monitors: 10, emailAlerts: true, messageAlerts: true, comparisonExports: true, providerConnections: true },
+  business: { savedCorridors: 50, savedPairs: 200, rateAlerts: 100, monitors: 25, emailAlerts: true, messageAlerts: true, comparisonExports: true, providerConnections: true },
+  scale: { savedCorridors: 100, savedPairs: 400, rateAlerts: 200, monitors: 50, emailAlerts: true, messageAlerts: true, comparisonExports: true, providerConnections: true },
+  founding: { savedCorridors: 50, savedPairs: 200, rateAlerts: 100, monitors: 25, emailAlerts: true, messageAlerts: true, comparisonExports: true, providerConnections: true },
 } as const;
 export type Plan = keyof typeof PLAN_LIMITS;
 export type PaidPlan = Exclude<Plan, "free" | "founding">;
@@ -19,13 +19,39 @@ export type PaidPlan = Exclude<Plan, "free" | "founding">;
 /** The plans anyone can buy. "pro" and "scale" are no longer sold; their limits stay for a workspace that holds one. */
 export const PAID_PLANS: PaidPlan[] = ["plus", "business"];
 
-/** One comparison of every provider for a transfer, in US dollars, once the plan's comparisons are used. */
-export const COMPARISON_PRICE_USD = 0.005;
-/** The wallet holds whole cents, so one cent buys this many comparisons. */
-export const COMPARISONS_PER_CENT = 2;
-/** Free per account each day: catalog lookups, and one-provider price checks. */
-export const FREE_LOOKUPS_PER_DAY = 1_000;
-export const FREE_PROVIDER_CHECKS_PER_DAY = 100;
+/**
+ * The API is free. Every request counts the same; the tier only sets how fast
+ * and how much. A request without a key is limited per network address, so a
+ * script can price a transfer with no sign-up.
+ *
+ * Requests from ChatGPT and Claude arrive from a few shared addresses that
+ * OpenAI and Anthropic publish (lib/agent-networks.ts). Limited per address,
+ * all their users together would share 10 a minute, so each of the two gets one
+ * larger "AI assistant" allowance, shared by everyone who uses it.
+ *
+ * The figures: a price comparison costs Railor well under $0.0001 when it starts
+ * no paid Google check, which free tiers never do; the daily cap bounds that
+ * cost. The per-minute cap protects the providers' own public price pages,
+ * which a burst of new currency pairs calls live: 20 a minute is plenty for an
+ * app and too slow to harvest prices. Business at its cap is 1.5 million
+ * requests a month, covered by $49 at any realistic use. A workspace that needs
+ * more gets Enterprise ("scale"), which an operator grants.
+ */
+export type ApiTier = "anonymous" | "agent" | "free" | "business" | "enterprise";
+export const API_TIERS: Record<ApiTier, { name: string; perMinute: number; perDay: number; verifiedChecks: boolean }> = {
+  anonymous: { name: "No key", perMinute: 10, perDay: 200, verifiedChecks: false },
+  agent: { name: "AI assistant", perMinute: 120, perDay: 20_000, verifiedChecks: false },
+  free: { name: "Free", perMinute: 20, perDay: 1_000, verifiedChecks: false },
+  business: { name: "Business", perMinute: 600, perDay: 50_000, verifiedChecks: true },
+  enterprise: { name: "Enterprise", perMinute: 3_000, perDay: 500_000, verifiedChecks: true },
+};
+
+/** The API tier a plan gives its keys. Personal is for people, so it keeps the free API. */
+export function apiTierFor(plan: Plan): Exclude<ApiTier, "anonymous" | "agent"> {
+  if (plan === "scale") return "enterprise";
+  if (plan === "business" || plan === "founding") return "business";
+  return "free";
+}
 
 /** Public name and price of each plan, in US dollars a month. */
 export const PLAN_PRICES: Record<PaidPlan, { name: string; monthlyUsd: number }> = {

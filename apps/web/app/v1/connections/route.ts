@@ -1,6 +1,6 @@
-import { NextResponse } from "next/server";
 import type { UnifiedConnectionStatus } from "@railor/core";
 import { authenticate, recordUsage, normalizeApiError, snake, type ApiContext } from "../../../lib/api-auth";
+import { apiJson } from "../../../lib/v1";
 import { getConnectableProviders, getConnectionCredentials } from "../../../lib/connections";
 
 export const runtime = "nodejs";
@@ -59,10 +59,10 @@ export async function GET(request: Request) {
     };
 
     await recordUsage(context, "/v1/connections", "GET", 200, Date.now() - started);
-    return NextResponse.json(payload);
+    return apiJson(context, payload);
   } catch (error) {
     const { status, code, message } = normalizeApiError(error, context?.requestId);
     await recordUsage(context, "/v1/connections", "GET", status, Date.now() - started);
-    return NextResponse.json({ object: "error", request_id: context?.requestId, error: { code, message } }, { status });
+    return apiJson(context, { object: "error", request_id: context?.requestId, error: { code, message } }, { status }, error);
   }
 }

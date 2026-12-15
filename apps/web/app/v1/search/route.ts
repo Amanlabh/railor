@@ -1,8 +1,8 @@
-import { NextResponse } from "next/server";
 import { getActivePolicyVersion, getDefaultActivePolicy, getPolicy, searchPreview } from "@railor/core";
 import type { PolicyRules } from "@railor/types";
 import { z } from "zod";
 import { ApiError, authenticate, recordUsage, type ApiContext } from "../../../lib/api-auth";
+import { apiJson } from "../../../lib/v1";
 import { buildFetchQuote, parsePaymentIntentBody } from "../../../lib/decisions";
 import { platformQuoteProviders } from "../../../lib/platform-pricing";
 
@@ -33,10 +33,10 @@ export async function POST(request: Request) {
       rules: active.version.rules as PolicyRules,
     }, { organizationId: context.organizationId, fetchQuote: buildFetchQuote(context.organizationId, false, true), referenceQuoteProviders: platformQuoteProviders() });
     await recordUsage(context, "/v1/search", "POST", 200, Date.now() - started);
-    return NextResponse.json({ ...preview, requestId: context.requestId });
+    return apiJson(context, { ...preview, requestId: context.requestId });
   } catch (error) {
     const status = error instanceof ApiError ? error.status : error instanceof z.ZodError || error instanceof SyntaxError ? 400 : 500;
     await recordUsage(context, "/v1/search", "POST", status, Date.now() - started);
-    return NextResponse.json({ object: "error", error: { code: error instanceof ApiError ? error.code : status === 400 ? "invalid_request" : "internal_error", message: error instanceof ApiError ? error.message : status === 400 ? "Check the request fields." : "Unable to search now. Please retry." } }, { status });
+    return apiJson(context, { object: "error", error: { code: error instanceof ApiError ? error.code : status === 400 ? "invalid_request" : "internal_error", message: error instanceof ApiError ? error.message : status === 400 ? "Check the request fields." : "Unable to search now. Please retry." } }, { status }, error);
   }
 }

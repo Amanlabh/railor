@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
 import { getPolicyVersion, revalidateDecision } from "@railor/core";
 import { RevalidationTrigger, type PolicyRules } from "@railor/types";
 import { ApiError, authenticate, recordUsage, normalizeApiError, type ApiContext } from "../../../../../lib/api-auth";
+import { apiJson } from "../../../../../lib/v1";
 import { buildFetchQuote, serializeDecisionById } from "../../../../../lib/decisions";
 
 export const runtime = "nodejs";
@@ -57,7 +57,7 @@ export async function POST(request: Request, { params }: Params) {
 
     const payload = await serializeDecisionById(context.organizationId, result.decisionId);
     await recordUsage(context, "/v1/decisions/:id/revalidate", "POST", 200, Date.now() - started);
-    return NextResponse.json({
+    return apiJson(context, {
       ...payload,
       request_id: context.requestId,
       previous_decision_id: result.previousDecisionId,
@@ -66,6 +66,6 @@ export async function POST(request: Request, { params }: Params) {
   } catch (error) {
     const { status, code, message } = normalizeApiError(error, context?.requestId);
     await recordUsage(context, "/v1/decisions/:id/revalidate", "POST", status, Date.now() - started);
-    return NextResponse.json({ object: "error", request_id: context?.requestId, error: { code, message } }, { status });
+    return apiJson(context, { object: "error", request_id: context?.requestId, error: { code, message } }, { status }, error);
   }
 }

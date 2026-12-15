@@ -10,7 +10,6 @@ import { billingErrorText } from "../../../lib/billing/errors";
 import { WALLET_RANGES, formatCents, parseWalletRange, type WalletRange } from "../../../lib/wallet-options";
 import { AddMoneyButton, PromoCard } from "../../../components/app/wallet/wallet-controls";
 import styles from "../../../components/app/wallet/wallet.module.css";
-import { COMPARISON_PRICE_USD } from "../../../lib/plans";
 import { agentPrice } from "../../../lib/agent-pricing";
 
 export const dynamic = "force-dynamic";
@@ -103,7 +102,6 @@ export default async function WalletPage({ searchParams }: { searchParams: Promi
             <dl>
               <div><dt>Sunday answer</dt><dd>From {agentPrice("sunday")}</dd></div>
               <div><dt>Metabolic answer</dt><dd>From {agentPrice("metabolic")}</dd></div>
-              <div><dt>API comparison beyond plan</dt><dd>${COMPARISON_PRICE_USD}</dd></div>
             </dl>
           </section>
         </div>

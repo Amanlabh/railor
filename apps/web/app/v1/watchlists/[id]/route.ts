@@ -1,8 +1,8 @@
-import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb, watchlists } from "@railor/database";
 import { getEntitlement } from "../../../../lib/entitlements";
 import { ApiError, authenticate, recordUsage, normalizeApiError, type ApiContext } from "../../../../lib/api-auth";
+import { apiJson } from "../../../../lib/v1";
 import {
   getOwnedWatchlist,
   listWatchlistAlerts,
@@ -27,7 +27,7 @@ export async function GET(request: Request, { params }: Params) {
     const recent = await listWatchlistAlerts(context.organizationId, row.id, 10);
 
     await recordUsage(context, "/v1/watchlists/:id", "GET", 200, Date.now() - started);
-    return NextResponse.json({
+    return apiJson(context, {
       object: "watchlist_detail",
       request_id: context.requestId,
       data: {
@@ -38,10 +38,8 @@ export async function GET(request: Request, { params }: Params) {
   } catch (error) {
     const { status, code, message } = normalizeApiError(error, context?.requestId);
     await recordUsage(context, "/v1/watchlists/:id", "GET", status, Date.now() - started);
-    return NextResponse.json(
-      { object: "error", request_id: context?.requestId, error: { code, message } },
-      { status },
-    );
+    return apiJson(context, { object: "error", request_id: context?.requestId, error: { code, message } },
+      { status }, error);
   }
 }
 
@@ -80,7 +78,7 @@ export async function PATCH(request: Request, { params }: Params) {
       .returning();
 
     await recordUsage(context, "/v1/watchlists/:id", "PATCH", 200, Date.now() - started);
-    return NextResponse.json({
+    return apiJson(context, {
       object: "watchlist",
       request_id: context.requestId,
       data: serializeWatchlist(updated ?? row),
@@ -88,10 +86,8 @@ export async function PATCH(request: Request, { params }: Params) {
   } catch (error) {
     const { status, code, message } = normalizeApiError(error, context?.requestId);
     await recordUsage(context, "/v1/watchlists/:id", "PATCH", status, Date.now() - started);
-    return NextResponse.json(
-      { object: "error", request_id: context?.requestId, error: { code, message } },
-      { status },
-    );
+    return apiJson(context, { object: "error", request_id: context?.requestId, error: { code, message } },
+      { status }, error);
   }
 }
 
@@ -108,7 +104,7 @@ export async function DELETE(request: Request, { params }: Params) {
     await db.delete(watchlists).where(eq(watchlists.id, row.id));
 
     await recordUsage(context, "/v1/watchlists/:id", "DELETE", 200, Date.now() - started);
-    return NextResponse.json({
+    return apiJson(context, {
       object: "watchlist",
       request_id: context.requestId,
       id: row.id,
@@ -117,9 +113,7 @@ export async function DELETE(request: Request, { params }: Params) {
   } catch (error) {
     const { status, code, message } = normalizeApiError(error, context?.requestId);
     await recordUsage(context, "/v1/watchlists/:id", "DELETE", status, Date.now() - started);
-    return NextResponse.json(
-      { object: "error", request_id: context?.requestId, error: { code, message } },
-      { status },
-    );
+    return apiJson(context, { object: "error", request_id: context?.requestId, error: { code, message } },
+      { status }, error);
   }
 }

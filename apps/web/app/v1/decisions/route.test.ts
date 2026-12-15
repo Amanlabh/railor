@@ -42,6 +42,8 @@ vi.mock("../../../lib/api-auth", () => ({
   authenticate: mockAuthenticate,
   recordUsage: vi.fn(),
 }));
+vi.mock("server-only", () => ({}));
+vi.mock("../../../lib/v1", () => ({ apiJson: (_context: unknown, body: unknown, init?: ResponseInit) => Response.json(body, init) }));
 
 vi.mock("@railor/core", () => ({
   getDefaultActivePolicy: mockGetDefaultActivePolicy,

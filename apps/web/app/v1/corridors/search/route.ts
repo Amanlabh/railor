@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { searchCorridors } from "@railor/core";
 import { CorridorQuery, RankingPreset } from "@railor/types";
 import {
@@ -9,6 +8,7 @@ import {
   snake,
   type ApiContext,
 } from "../../../../lib/api-auth";
+import { apiJson } from "../../../../lib/v1";
 import { getSatisfiedRequirements } from "../../../../lib/org";
 import { getCachedMarketDiscovery } from "../../../../lib/market-discovery";
 
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   const started = Date.now();
   let context: ApiContext | null = null;
   try {
-    context = await authenticate(request, { meter: "lookup" });
+    context = await authenticate(request);
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     const preset = RankingPreset.optional().parse(body.preset);
     const query = CorridorQuery.parse(camelQuery(body));
@@ -71,13 +71,11 @@ export async function POST(request: Request) {
     };
 
     await recordUsage(context, "/v1/corridors/search", "POST", 200, Date.now() - started);
-    return NextResponse.json(payload);
+    return apiJson(context, payload);
   } catch (error) {
     const { status, code, message } = normalizeApiError(error, context?.requestId);
     await recordUsage(context, "/v1/corridors/search", "POST", status, Date.now() - started);
-    return NextResponse.json(
-      { object: "error", request_id: context?.requestId, error: { code, message } },
-      { status },
-    );
+    return apiJson(context, { object: "error", request_id: context?.requestId, error: { code, message } },
+      { status }, error);
   }
 }

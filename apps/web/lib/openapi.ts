@@ -1,5 +1,5 @@
 import { ChangeKind, CustomerType, PaymentMethod, ProductType, RankingPreset, ReceivingEndpointType } from "@railor/types";
-import { COMPARISON_PRICE_USD, FREE_LOOKUPS_PER_DAY, FREE_PROVIDER_CHECKS_PER_DAY, PLAN_LIMITS } from "./plans";
+import { API_TIERS } from "./plans";
 import { SITE_NAME, absoluteUrl, siteOrigin } from "./seo";
 
 /**
@@ -74,7 +74,20 @@ const priceRow = object({
   observed_at: open("When the number was observed."),
   expires_at: open("When a quote expires, if it does."),
   source: open("Where the number came from."),
+  age_seconds: open("Seconds since the number was observed, or null."),
+  link: open("Railor's hand-off to the provider's own page for this transfer, or null."),
 });
+
+const priceSummary = object({
+  best: open("The best complete everyday price: provider, provider_name, recipient_amount, link. Null when none is complete."),
+  lowest_fee: open("The lowest stated fee in the source currency among ranked rows, or null."),
+  spread: open("How much more the best option delivers than the worst ranked one, in the destination currency, or null."),
+  ranked_count: { type: "integer", description: "Rows the ranking used: complete, eligible, everyday prices. Welcome offers and estimates are left out." },
+  text: str("One plain sentence an app or an agent can show as it is."),
+});
+
+/** Public endpoints: a key is optional. Without one, limits apply per network address. */
+const OPTIONAL_KEY = [{}, { apiKey: [] }];
 
 export function openApiDocument() {
   return {
@@ -86,8 +99,10 @@ export function openApiDocument() {
       description: [
         "REST API (beta) for Railor's price comparison, provider coverage, eligibility and change monitoring.",
         "Railor is a comparison platform, not a bank or a payment provider. A missing value means unknown: Railor does not infer prices or capability.",
-        `Authentication: send an API key as \`Authorization: Bearer rail_…\`. Create one under Developers after signing in. The Free plan includes ${PLAN_LIMITS.free.apiRequests} requests a month.`,
-        `Pricing: one price comparison is one request; after the plan's requests it costs $${COMPARISON_PRICE_USD} from the wallet. A comparison that fails or returns no price is free. Provider and coverage lookups are free (${FREE_LOOKUPS_PER_DAY.toLocaleString("en-US")} a day), and so is checking one provider's price (${FREE_PROVIDER_CHECKS_PER_DAY} a day).`,
+        `The API is free. Prices, providers, compare, capabilities and changes work with no key at ${API_TIERS.anonymous.perMinute} requests a minute and ${API_TIERS.anonymous.perDay} a day per network address. Requests from the addresses OpenAI (ChatGPT) and Anthropic (Claude) publish share an allowance of ${API_TIERS.agent.perMinute} a minute and ${API_TIERS.agent.perDay.toLocaleString("en-US")} a day per assistant.`,
+        `Authentication: send a free API key as \`Authorization: Bearer rail_…\` (create one under Developers after signing in) for ${API_TIERS.free.perMinute} a minute and ${API_TIERS.free.perDay.toLocaleString("en-US")} a day. Business raises it to ${API_TIERS.business.perMinute} a minute and ${API_TIERS.business.perDay.toLocaleString("en-US")} a day and adds Google-verified price checks.`,
+        "Every answer carries RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset and X-RateLimit-Remaining-Day headers; a 429 carries Retry-After.",
+        "Coverage: live and published prices for the providers Railor tracks, plus the World Bank Remittance Prices Worldwide survey (400 providers, quarterly) as a market reference.",
       ].join("\n\n"),
       contact: { name: SITE_NAME, url: absoluteUrl("/help") },
       termsOfService: absoluteUrl("/legal/terms"),
@@ -106,6 +121,7 @@ export function openApiDocument() {
           tags: ["Prices"],
           operationId: "comparePrices",
           summary: "Compare what arrives for an amount and a currency pair",
+          security: OPTIONAL_KEY,
           requestBody: jsonBody(
             object(
               {
@@ -142,21 +158,50 @@ export function openApiDocument() {
                 comparison_scope: choice(["profile_specific", "unscoped_reference"]),
                 warnings: list({ type: "string" }),
                 reference: open("Mid-market reference rate with its source and observed_at, or null."),
+                summary: priceSummary,
                 data: list(priceRow),
                 unavailable: list(object({ provider: str(), provider_name: str(), reason: open("Why there is no price."), connectable: { type: "boolean" } })),
+                verified_checks: { type: "boolean", description: "True when Google-grounded verification ran (Business and Enterprise)." },
+                attribution: open("{ text, url }: cite this when you show the prices."),
                 generated_at: open("When this answer was built."),
               }),
             ),
-            "402": json("insufficient_balance: the plan's comparisons are used and the wallet is empty.", { $ref: "#/components/schemas/Error" }),
             ...ERRORS,
           },
+        },
+        get: {
+          tags: ["Prices"],
+          operationId: "comparePricesByQuery",
+          summary: "Compare what arrives, with query parameters (no key needed)",
+          security: OPTIONAL_KEY,
+          parameters: [
+            { name: "from", in: "query", required: true, schema: { type: "string", pattern: "^[A-Za-z]{3}$" }, description: "Currency sent, e.g. USD." },
+            { name: "to", in: "query", required: true, schema: { type: "string", pattern: "^[A-Za-z]{3}$" }, description: "Currency received, e.g. INR." },
+            { name: "amount", in: "query", required: true, schema: { type: "number", exclusiveMinimum: 0 }, description: "Amount in the source currency." },
+            { name: "country", in: "query", schema: { type: "string", pattern: "^[A-Za-z]{2}$" }, description: "Destination country, when the currency is used in several." },
+            { name: "profile", in: "query", schema: { type: "string", enum: ["personal", "freelancer", "sole_proprietor", "business"] }, description: "Who sends or receives. Needs sender_country." },
+            { name: "sender_country", in: "query", schema: { type: "string", pattern: "^[A-Za-z]{2}$" }, description: "Country of the account holder named by profile." },
+            { name: "direction", in: "query", schema: { type: "string", enum: ["send", "receive"] }, description: "Default send." },
+            { name: "purpose", in: "query", schema: { type: "string", enum: ["services", "goods", "salary", "personal"] } },
+          ],
+          responses: { "200": json("A price check, as POST returns it.", { type: "object" }), ...ERRORS },
+        },
+      },
+      "/v1/usage": {
+        get: {
+          tags: ["Prices"],
+          operationId: "getUsage",
+          summary: "This key's API tier, limits and what is left",
+          security: OPTIONAL_KEY,
+          responses: { "200": json("Usage.", object({ object: choice(["usage"]), tier: str(), tier_name: str(), per_minute: { type: "integer" }, per_day: { type: "integer" }, remaining_minute: { type: "integer" }, remaining_day: { type: "integer" }, minute_resets_at: str(), day_resets_at: str(), verified_checks: { type: "boolean" } })), ...ERRORS },
         },
       },
       "/v1/prices/provider": {
         post: {
           tags: ["Prices"],
           operationId: "checkProviderPrice",
-          summary: `One provider's price for an amount and a currency pair. Free, ${FREE_PROVIDER_CHECKS_PER_DAY} a day`,
+          security: OPTIONAL_KEY,
+          summary: "One provider's price for an amount and a currency pair",
           requestBody: jsonBody(
             object(
               {
@@ -222,6 +267,7 @@ export function openApiDocument() {
         get: {
           tags: ["Coverage"],
           operationId: "listProviders",
+          security: OPTIONAL_KEY,
           summary: "List mapped providers",
           parameters: [query("product", "Filter by product.", choice(ProductType.options)), query("country", "Filter by headquarters country (ISO 3166-1 alpha-2).")],
           responses: { "200": json("Providers.", object({ object: choice(["list"]), data: list({ type: "object" }), has_more: { type: "boolean" } })), ...ERRORS },
@@ -231,6 +277,7 @@ export function openApiDocument() {
         get: {
           tags: ["Coverage"],
           operationId: "getProvider",
+          security: OPTIONAL_KEY,
           summary: "One provider: products, coverage, requirements, sourced limits and fees, sources and recent changes",
           parameters: [pathParam("id", "Provider slug (the `slug` field of GET /v1/providers, not its `id`).")],
           responses: { "200": json("A provider.", object({ object: choice(["provider"]), id: str(), name: str() })), ...ERRORS, ...NOT_FOUND },
@@ -240,6 +287,7 @@ export function openApiDocument() {
         post: {
           tags: ["Coverage"],
           operationId: "compareProviders",
+          security: OPTIONAL_KEY,
           summary: "Compare 2 to 4 providers on the same dimensions",
           requestBody: jsonBody(
             object({ providers: { type: "array", minItems: 2, maxItems: 4, items: { type: "string" }, description: "Provider slugs." }, only_differences: { type: "boolean" } }, ["providers"]),
@@ -251,6 +299,7 @@ export function openApiDocument() {
         get: {
           tags: ["Coverage"],
           operationId: "listCapabilities",
+          security: OPTIONAL_KEY,
           summary: "Capability rows with their evidence, cursor-paginated",
           parameters: [
             query("provider", "Provider slug."),
@@ -272,6 +321,7 @@ export function openApiDocument() {
         get: {
           tags: ["Monitoring"],
           operationId: "listChanges",
+          security: OPTIONAL_KEY,
           summary: "Detected provider changes, newest first",
           parameters: [
             query("provider", "Provider slug."),

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { appOrigin, safeReturnPath } from "./security";
-import { effectivePlan, PLAN_LIMITS } from "./plans";
+import { apiTierFor, effectivePlan } from "./plans";
 afterEach(() => vi.unstubAllEnvs());
 
 describe("authentication return paths", () => {
@@ -31,7 +31,7 @@ describe("entitlement expiry", () => {
     expect(effectivePlan({ ...active, validUntil: null }, now)).toBe("free");
     expect(effectivePlan({ ...active, validFrom: new Date("2027-01-01") }, now)).toBe("free");
     expect(effectivePlan({ ...active, status: "revoked" }, now)).toBe("free");
-    expect(PLAN_LIMITS[effectivePlan(active, now)].apiRequests).toBe(100_000);
+    expect(apiTierFor(effectivePlan(active, now))).toBe("business");
     expect(effectivePlan({ ...active, plan: "plus" }, now)).toBe("plus");
     expect(effectivePlan({ ...active, plan: "nonsense" }, now)).toBe("free");
   });

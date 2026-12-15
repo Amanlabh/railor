@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { ApiError, authenticate, releaseComparison, type ApiContext, type Meter } from "../../../lib/api-auth";
+import { ApiError, authenticate, type PublicApiContext } from "../../../lib/api-auth";
 import { keyForAccessToken, OAUTH_SCOPE, protectedResourceMetadataUrl, TOKEN_PREFIX } from "../../../lib/oauth-server";
 import { MCP_PROTOCOL_VERSIONS, MCP_SERVER_VERSION } from "../../../lib/mcp-meta";
-import { RAILOR_TOOLS as TOOLS, ToolError, callRailorTool, isRailorTool, returnedPrice, type RailorToolName as ToolName } from "../../../lib/railor-tools";
+import { RAILOR_TOOLS as TOOLS, ToolError, callRailorTool, isRailorTool, type RailorToolName as ToolName } from "../../../lib/railor-tools";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,45 +38,39 @@ function bearerChallenge(error?: string) {
   return `Bearer realm="railor"${error ? `, error="${error}"` : ""}${metadata}, scope="${OAUTH_SCOPE}"`;
 }
 
-/** Every request needs credentials: a key, or an OAuth token that is still live. Otherwise the client is told how to sign in. */
+/**
+ * No credentials are needed: every tool reads public data, so ChatGPT, Claude or any agent can
+ * connect with "no authentication" and price a transfer at the "No key" tier. A key or an OAuth
+ * sign-in raises the limits to the workspace's tier. Only a token that is presented and no longer
+ * valid is refused, with the challenge that tells the client how to sign in again.
+ */
 async function challenge(request: Request, id: JsonRpcId): Promise<NextResponse | null> {
   const presented = (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
-  if (!presented) return rpcError(id, -32001, "Sign in to Railor, or send an API key as `Authorization: Bearer rail_…`.", 401, { "WWW-Authenticate": bearerChallenge() });
   if (presented.startsWith(TOKEN_PREFIX) && !(await keyForAccessToken(presented))) {
     return rpcError(id, -32001, "That access token has expired or was revoked. Reconnect the app.", 401, { "WWW-Authenticate": bearerChallenge("invalid_token") });
   }
   return null;
 }
 
-
-/** Comparing providers is paid; one provider's price and every catalog lookup are free, with daily limits. */
-const TOOL_METER: Partial<Record<ToolName, Meter>> = {
-  compare_prices: "comparison",
-  stablecoin_offramps: "comparison",
-  check_provider_price: "provider_check",
-};
-
 async function handleToolCall(request: Request, message: JsonRpcMessage) {
   const id = message.id ?? null;
   const name = message.params?.name as ToolName | undefined;
-  let ctx: ApiContext;
+  let ctx: PublicApiContext;
   try {
-    ctx = await authenticate(request, { oauth: true, meter: (isRailorTool(name) && TOOL_METER[name]) || "lookup" });
+    ctx = await authenticate(request, { oauth: true, anonymous: true });
   } catch (error) {
     const status = error instanceof ApiError ? error.status : 401;
-    // Out of comparisons: the agent should read why, as the tool's own answer.
-    if (status === 402) return rpcResult(id, toolText((error as Error).message, true));
+    // Over the limit: the agent should read why, and how to get more, as the tool's own answer.
+    if (status === 429) return rpcResult(id, toolText((error as Error).message, true));
     return rpcError(id, -32001, (error as Error).message, status, status === 401 ? { "WWW-Authenticate": bearerChallenge("invalid_token") } : undefined);
   }
   const args = (message.params?.arguments ?? {}) as Record<string, unknown>;
   if (!isRailorTool(name)) return rpcError(id, -32602, `Unknown tool: ${String(name)}`);
 
   try {
-    const result = await callRailorTool(name, args, ctx);
-    if (!returnedPrice(result)) await releaseComparison(ctx);
+    const result = await callRailorTool(name, args, { organizationId: ctx.organizationId, paidWork: ctx.verifiedChecks });
     return rpcResult(id, toolText(result, false));
   } catch (error) {
-    await releaseComparison(ctx);
     if (error instanceof ToolError) return rpcResult(id, toolText(error.message, true));
     console.error(JSON.stringify({ event: "mcp_tool_failed", tool: name, requestId: ctx.requestId, errorType: error instanceof Error ? error.name : "UnknownError" }));
     return rpcResult(id, toolText(`Railor could not complete ${name}. Try again shortly.`, true));

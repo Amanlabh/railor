@@ -275,7 +275,7 @@ export function returnedPrice(result: unknown): boolean {
   );
 }
 
-export async function callRailorTool(name: RailorToolName, args: Record<string, unknown>, ctx: { organizationId: string | null }) {
+export async function callRailorTool(name: RailorToolName, args: Record<string, unknown>, ctx: { organizationId: string | null; paidWork?: boolean }) {
   switch (name) {
     case "check_provider_price": {
       const provider = String(args.provider ?? "").trim().toLowerCase();
@@ -287,7 +287,7 @@ export async function callRailorTool(name: RailorToolName, args: Record<string, 
     case "compare_prices": {
       const { rest, context } = priceArgs(args);
       const [result, liveAlerts] = await Promise.all([
-        runPriceCheck(ctx.organizationId, { ...rest, ...(context?.success ? { context: context.data } : {}) }),
+        runPriceCheck(ctx.organizationId, { ...rest, ...(context?.success ? { context: context.data } : {}) }, { paidWork: ctx.paidWork ?? true }),
         safeLoadLiveAlerts(),
       ]);
       const midMarketValue = result.reference ? round2(result.input.amount * result.reference.rate) : null;

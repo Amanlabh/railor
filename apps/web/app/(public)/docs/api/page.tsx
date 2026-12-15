@@ -3,7 +3,7 @@ import { DocsHeader } from "../../../../components/docs/docs-header";
 import { InlineCode } from "../../../../components/docs/inline-code";
 import { getSession } from "../../../../lib/auth";
 import { getOrgTestKey } from "../../../../lib/org";
-import { COMPARISON_PRICE_USD, FREE_LOOKUPS_PER_DAY, FREE_PROVIDER_CHECKS_PER_DAY, PLAN_LIMITS } from "../../../../lib/plans";
+import { API_TIERS } from "../../../../lib/plans";
 import { pageMetadata } from "../../../../lib/seo";
 
 export const metadata = pageMetadata({
@@ -19,8 +19,10 @@ const ENDPOINTS: Array<{
   summary: string;
   stage: "live" | "beta" | "soon";
 }> = [
-  { method: "POST", path: "/v1/prices", summary: "What arrives through each provider for an amount and a currency pair, with where each number came from.", stage: "beta" },
-  { method: "POST", path: "/v1/prices/provider", summary: `One named provider's price, without the comparison. Free, ${FREE_PROVIDER_CHECKS_PER_DAY} a day.`, stage: "beta" },
+  { method: "POST", path: "/v1/prices", summary: "What arrives through each provider for an amount and a currency pair, with where each number came from, a one-line summary of the best price and a link to each provider. No key needed.", stage: "beta" },
+  { method: "GET", path: "/v1/prices?from=USD&to=INR&amount=1000", summary: "The same comparison with query parameters, for agents, GPT Actions and browsers. No key needed.", stage: "beta" },
+  { method: "GET", path: "/v1/usage", summary: "Your tier, speed limits and what is left this minute and today.", stage: "beta" },
+  { method: "POST", path: "/v1/prices/provider", summary: "One named provider's price, without the comparison.", stage: "beta" },
   { method: "POST", path: "/v1/corridors/search", summary: "Evaluate every provider against a corridor.", stage: "beta" },
   { method: "GET", path: "/v1/providers", summary: "List mapped providers, filterable by product or country.", stage: "beta" },
   { method: "GET", path: "/v1/providers/{id}", summary: "One provider by slug: products, coverage, requirements, verified limits and fees, sources and recent changes.", stage: "beta" },
@@ -98,13 +100,15 @@ export default async function ApiDocs() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-[20px] font-semibold">What a call costs</h2>
+        <h2 className="text-[20px] font-semibold">Free, with speed limits</h2>
+        <p className="text-[14px] text-[var(--color-muted)]">Every call is free and counts as one request. Prices, providers, compare, capabilities and changes also work with no key. Each answer carries <code>RateLimit-Remaining</code> and <code>X-RateLimit-Remaining-Day</code>; a <code>429</code> carries <code>Retry-After</code>.</p>
         <Card className="divide-y divide-[var(--color-line)] p-0 text-[14px]">
           {[
-            ["Price comparison, every provider", `$${COMPARISON_PRICE_USD} after your plan's requests (Free: ${PLAN_LIMITS.free.apiRequests} a month)`],
-            ["One provider's price", `Free, ${FREE_PROVIDER_CHECKS_PER_DAY} a day`],
-            ["Provider and coverage lookups", `Free, ${FREE_LOOKUPS_PER_DAY.toLocaleString("en-US")} a day`],
-            ["A comparison that fails or finds no price", "Free"],
+            ["No key (per network address)", `${API_TIERS.anonymous.perMinute} a minute · ${API_TIERS.anonymous.perDay.toLocaleString("en-US")} a day`],
+            ["ChatGPT and Claude, no key (shared by all their users)", `${API_TIERS.agent.perMinute} a minute · ${API_TIERS.agent.perDay.toLocaleString("en-US")} a day`],
+            ["Free key (Free and Personal)", `${API_TIERS.free.perMinute} a minute · ${API_TIERS.free.perDay.toLocaleString("en-US")} a day`],
+            ["Business ($49 a month)", `${API_TIERS.business.perMinute} a minute · ${API_TIERS.business.perDay.toLocaleString("en-US")} a day · Google-verified prices`],
+            ["Enterprise", `${API_TIERS.enterprise.perMinute.toLocaleString("en-US")}+ a minute · custom`],
           ].map(([what, cost]) => (
             <div key={what} className="flex flex-wrap justify-between gap-2 p-4">
               <span>{what}</span>

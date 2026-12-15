@@ -58,9 +58,9 @@ export function Overview({ data, api, index = 1 }: { data: DashboardData; api: {
             <span className={styles.statFoot}>{data.payments.completed} completed{waiting ? ` · ${waiting} waiting` : ""}</span>
           </Link>
           <Link href="/app/developers" className={styles.stat}>
-            <span className={styles.statLabel}>API calls</span>
+            <span className={styles.statLabel}>API calls today</span>
             <span className={styles.statValue}><CountUp value={api.used} /><small>/ {api.limit.toLocaleString("en-US")}</small></span>
-            <span className={styles.meter} role="meter" aria-valuemin={0} aria-valuemax={api.limit} aria-valuenow={api.used} aria-label="API calls used this month"><span style={{ width: `${Math.max(usedPct, api.used ? 2 : 0)}%` }} /></span>
+            <span className={styles.meter} role="meter" aria-valuemin={0} aria-valuemax={api.limit} aria-valuenow={api.used} aria-label="API calls used today"><span style={{ width: `${Math.max(usedPct, api.used ? 2 : 0)}%` }} /></span>
           </Link>
         </div>
       </div>

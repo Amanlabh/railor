@@ -15,8 +15,7 @@ export async function loadDeveloperData() {
 
   const db = await getDb();
   const canManage = session.role === "owner" || session.role === "admin";
-  const { entitlement, used, since } = await getWorkspaceApiUsage(org.id);
-  const keyLimit = (key: { monthlyRequestCap: number | null }) => Math.min(key.monthlyRequestCap ?? entitlement.limits.apiRequests, entitlement.limits.apiRequests);
+  const { today, since, limits } = await getWorkspaceApiUsage(org.id);
   const [rows, usage, dailySeries] = await Promise.all([
     db.select().from(apiKeys).where(eq(apiKeys.organizationId, org.id)).orderBy(desc(apiKeys.createdAt)),
     getUsageByEndpoint(org.id),
@@ -24,14 +23,14 @@ export async function loadDeveloperData() {
   ]);
 
   // Every active key gets its own count, so a test-only workspace still shows real numbers.
-  // It is the counter the cap is enforced with: free lookups and provider checks are not in it.
+  // Every request counts; an owner may also set a monthly cap on one key.
   const activeKeys = rows.filter((k) => !k.revokedAt);
   const counters = await db.select().from(rateLimitBuckets)
     .where(and(eq(rateLimitBuckets.windowStart, since), inArray(rateLimitBuckets.key, activeKeys.map((k) => `api-month-key:${k.id}`))));
   const usageByKey = new Map(counters.map((row) => [row.key.replace("api-month-key:", ""), row.count]));
 
   const primaryKey = activeKeys.find((k) => k.mode === "live") ?? activeKeys.find((k) => k.mode === "test");
-  const quota = primaryKey ? { used, cap: entitlement.limits.apiRequests, mode: primaryKey.mode } : null;
+  const quota = primaryKey ? { today, perDay: limits.perDay, perMinute: limits.perMinute, tier: limits.name, mode: primaryKey.mode } : null;
 
   const keys: KeyRow[] = rows.map((k) => ({
     id: k.id,
@@ -43,7 +42,7 @@ export async function loadDeveloperData() {
     createdAt: k.createdAt.toISOString(),
     revoked: Boolean(k.revokedAt),
     monthlyUsed: k.revokedAt ? null : (usageByKey.get(k.id) ?? 0),
-    monthlyCap: k.revokedAt ? null : keyLimit(k),
+    monthlyCap: k.revokedAt ? null : k.monthlyRequestCap,
   }));
 
   return { baseUrl: appOrigin(), canManage, keys, usage, dailySeries, quota };

@@ -1,6 +1,6 @@
-import { NextResponse } from "next/server";
 import { loadChangeFeed, parseSince } from "@railor/core";
-import { ApiError, authenticate, recordUsage, normalizeApiError, type ApiContext } from "../../../lib/api-auth";
+import { ApiError, authenticate, recordUsage, normalizeApiError, type PublicApiContext } from "../../../lib/api-auth";
+import { apiJson } from "../../../lib/v1";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,9 +8,9 @@ export const dynamic = "force-dynamic";
 /** GET /v1/changes — detected changes, newest first, with review status. */
 export async function GET(request: Request) {
   const started = Date.now();
-  let context: ApiContext | null = null;
+  let context: PublicApiContext | null = null;
   try {
-    context = await authenticate(request, { meter: "lookup" });
+    context = await authenticate(request, { anonymous: true });
     const url = new URL(request.url);
     const limit = Math.min(Number(url.searchParams.get("limit") ?? 25) || 25, 100);
     const provider = url.searchParams.get("provider");
@@ -36,7 +36,7 @@ export async function GET(request: Request) {
     });
 
     await recordUsage(context, "/v1/changes", "GET", 200, Date.now() - started);
-    return NextResponse.json({
+    return apiJson(context, {
       object: "list",
       request_id: context.requestId,
       data: feed.map(({ change, providerName, providerSlug }) => ({
@@ -58,9 +58,8 @@ export async function GET(request: Request) {
   } catch (error) {
     const { status, code, message } = normalizeApiError(error, context?.requestId);
     await recordUsage(context, "/v1/changes", "GET", status, Date.now() - started);
-    return NextResponse.json(
+    return apiJson(context, 
       { object: "error", request_id: context?.requestId, error: { code, message } },
-      { status },
-    );
+      { status }, error);
   }
 }

@@ -16,7 +16,7 @@ export function DeveloperUsage({ keys, usage: endpoints, dailySeries, quota }: {
   const errorRate = requests30 ? (errors30 / requests30) * 100 : null;
   const slowest = endpoints.reduce<UsageRow | null>((worst, row) => (!worst || row.p95 > worst.p95 ? row : worst), null);
   const peak = Math.max(1, ...dailySeries.map((point) => point.count));
-  const usedPct = quota ? Math.min(100, (quota.used / Math.max(1, quota.cap)) * 100) : 0;
+  const usedPct = quota ? Math.min(100, (quota.today / Math.max(1, quota.perDay)) * 100) : 0;
   const activeKeys = keys.filter((key) => !key.revoked);
 
   return (
@@ -26,9 +26,10 @@ export function DeveloperUsage({ keys, usage: endpoints, dailySeries, quota }: {
       <section className={usage.stats} aria-label="Usage summary">
         <article>
           <span className={usage.icon}><Gauge size={18} aria-hidden /></span>
-          <h2>This month</h2>
-          <strong>{quota ? number(quota.used) : "0"}{quota ? <small> / {number(quota.cap)}</small> : null}</strong>
-          {quota ? <div className={styles.miniMeter} role="meter" aria-valuemin={0} aria-valuemax={quota.cap} aria-valuenow={quota.used} aria-label="Requests used this month"><span style={{ width: `${usedPct}%` }} /></div> : <p>Appears once you have an active key</p>}
+          <h2>Today</h2>
+          <strong>{quota ? number(quota.today) : "0"}{quota ? <small> / {number(quota.perDay)}</small> : null}</strong>
+          {quota ? <div className={styles.miniMeter} role="meter" aria-valuemin={0} aria-valuemax={quota.perDay} aria-valuenow={quota.today} aria-label="Requests used today"><span style={{ width: `${usedPct}%` }} /></div> : <p>Appears once you have an active key</p>}
+          {quota ? <p>{quota.tier} · {number(quota.perMinute)} a minute</p> : null}
         </article>
         <article>
           <span className={usage.icon}><Activity size={18} aria-hidden /></span>

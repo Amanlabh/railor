@@ -1,6 +1,6 @@
-import { NextResponse } from "next/server";
 import { loadProviderSummaries } from "@railor/core";
-import { authenticate, recordUsage, normalizeApiError, snake, type ApiContext } from "../../../lib/api-auth";
+import { authenticate, recordUsage, normalizeApiError, snake, type PublicApiContext } from "../../../lib/api-auth";
+import { apiJson } from "../../../lib/v1";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,9 +8,9 @@ export const dynamic = "force-dynamic";
 /** GET /v1/providers — cursor-free list of mapped providers with freshness. */
 export async function GET(request: Request) {
   const started = Date.now();
-  let context: ApiContext | null = null;
+  let context: PublicApiContext | null = null;
   try {
-    context = await authenticate(request, { meter: "lookup" });
+    context = await authenticate(request, { anonymous: true });
     const url = new URL(request.url);
     const product = url.searchParams.get("product");
     const country = url.searchParams.get("country");
@@ -21,7 +21,7 @@ export async function GET(request: Request) {
       providers = providers.filter((p) => p.headquartersCountry === country.toUpperCase());
 
     await recordUsage(context, "/v1/providers", "GET", 200, Date.now() - started);
-    return NextResponse.json({
+    return apiJson(context, {
       object: "list",
       request_id: context.requestId,
       data: providers.map((p) => ({
@@ -49,9 +49,8 @@ export async function GET(request: Request) {
   } catch (error) {
     const { status, code, message } = normalizeApiError(error, context?.requestId);
     await recordUsage(context, "/v1/providers", "GET", status, Date.now() - started);
-    return NextResponse.json(
+    return apiJson(context, 
       { object: "error", request_id: context?.requestId, error: { code, message } },
-      { status },
-    );
+      { status }, error);
   }
 }

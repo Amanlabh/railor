@@ -8,7 +8,7 @@ import { TeamPanel, WorkspaceSwitcher } from "../../../components/app/team-panel
 import { ProfileNameForm, ProfilePhoto, SettingsNav } from "../../../components/app/settings/settings-sections";
 import { inviteUrl, listPendingInvites, listUserWorkspaces } from "../../../lib/invites";
 import { getEntitlement } from "../../../lib/entitlements";
-import { planName } from "../../../lib/plans";
+import { API_TIERS, apiTierFor, planName } from "../../../lib/plans";
 import { hasCompanyAccess } from "../../../lib/workspace-profile";
 import styles from "../../../components/app/settings/settings.module.css";
 import { AlertChannels } from "../../../components/price/alert-channels";
@@ -127,7 +127,7 @@ export default async function SettingsPage() {
               <li><strong>{entitlement.limits.savedCorridors}</strong><span>saved routes</span></li>
               <li><strong>{entitlement.limits.monitors}</strong><span>monitors</span></li>
               <li><strong>{entitlement.limits.rateAlerts}</strong><span>rate alerts</span></li>
-              <li><strong>{entitlement.limits.apiRequests.toLocaleString("en-US")}</strong><span>API requests a month</span></li>
+              <li><strong>{API_TIERS[apiTierFor(entitlement.plan)].perDay.toLocaleString("en-US")}</strong><span>API requests a day</span></li>
             </ul>
             <div className={styles.links} style={{ marginTop: 12 }}>
               <LinkRow href="/app/wallet" icon={Wallet} label="Wallet & billing" hint="Credit balance, promo codes, auto-reload and billing history." />

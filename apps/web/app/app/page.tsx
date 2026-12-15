@@ -103,7 +103,7 @@ export default async function HomePage() {
 
   return (
     <MobileHome rates={rates} company={company} pairs={pairs} data={{ checks: data.checks, extra: data.extra, daily: data.daily, timeline: data.timeline.slice(0, 4) }}
-      needs={needs} wallet={walletCents} api={usage.used + " / " + (usage.entitlement.limits.apiRequests ?? "∞")}>
+      needs={needs} wallet={walletCents} api={usage.today + " / " + usage.limits.perDay}>
     <div className={styles.home}>
       <header className={styles.head}>
         <div>
@@ -119,7 +119,7 @@ export default async function HomePage() {
       </header>
 
       <div className={styles.grid}>
-        <Overview data={data} api={{ used: usage.used, limit: usage.entitlement.limits.apiRequests, plan: planName(usage.entitlement.plan) }} index={1} />
+        <Overview data={data} api={{ used: usage.today, limit: usage.limits.perDay, plan: planName(usage.entitlement.plan) }} index={1} />
 
         <div className={`${styles.span7} ${styles.quote}`} style={{ "--i": 2 } as React.CSSProperties}>
           <Suspense fallback={<div className={styles.quotePlaceholder} aria-busy />}>

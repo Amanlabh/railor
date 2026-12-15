@@ -4,7 +4,8 @@ const mocks = vi.hoisted(() => ({ database: vi.fn(), insert: vi.fn(), values: vi
 vi.mock("server-only", () => ({}));
 vi.mock("@railor/database", async original => ({ ...await original<typeof import("@railor/database")>(), getDb: mocks.database }));
 const api = await import("./api-auth");
-const context = { organizationId: "org-fixture", keyId: "key-fixture", mode: "test" as const, requestId: "req-fixture" };
+const allowance = { tier: "free" as const, perMinute: 60, perDay: 2000, remainingMinute: 59, remainingDay: 1999, resetMinute: 0, resetDay: 0 };
+const context = { organizationId: "org-fixture", keyId: "key-fixture", mode: "test" as const, requestId: "req-fixture", tier: "free" as const, allowance, verifiedChecks: false };
 beforeEach(() => {
   vi.clearAllMocks(); mocks.database.mockResolvedValue({ insert: mocks.insert });
   mocks.insert.mockReturnValue({ values: mocks.values }); mocks.values.mockResolvedValue(undefined);

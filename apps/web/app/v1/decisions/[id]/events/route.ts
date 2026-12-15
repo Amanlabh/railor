@@ -1,6 +1,6 @@
-import { NextResponse } from "next/server";
 import { loadDecisionEvents } from "@railor/core";
 import { ApiError, authenticate, recordUsage, normalizeApiError, snake, type ApiContext } from "../../../../../lib/api-auth";
+import { apiJson } from "../../../../../lib/v1";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export async function GET(request: Request, { params }: Params) {
     if (events === null) throw new ApiError(404, "decision_not_found", "No decision with that id for this organization.");
 
     await recordUsage(context, "/v1/decisions/:id/events", "GET", 200, Date.now() - started);
-    return NextResponse.json({
+    return apiJson(context, {
       object: "decision_events",
       request_id: context.requestId,
       decision_id: id,
@@ -27,6 +27,6 @@ export async function GET(request: Request, { params }: Params) {
   } catch (error) {
     const { status, code, message } = normalizeApiError(error, context?.requestId);
     await recordUsage(context, "/v1/decisions/:id/events", "GET", status, Date.now() - started);
-    return NextResponse.json({ object: "error", request_id: context?.requestId, error: { code, message } }, { status });
+    return apiJson(context, { object: "error", request_id: context?.requestId, error: { code, message } }, { status }, error);
   }
 }

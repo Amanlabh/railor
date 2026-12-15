@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { loadProviderBySlug } from "@railor/core";
-import { ApiError, authenticate, recordUsage, normalizeApiError, type ApiContext } from "../../../lib/api-auth";
+import { ApiError, authenticate, recordUsage, normalizeApiError, type PublicApiContext } from "../../../lib/api-auth";
+import { apiJson } from "../../../lib/v1";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,9 +19,9 @@ const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
  */
 export async function POST(request: Request) {
   const started = Date.now();
-  let context: ApiContext | null = null;
+  let context: PublicApiContext | null = null;
   try {
-    context = await authenticate(request, { meter: "lookup" });
+    context = await authenticate(request, { anonymous: true });
     const parsed = Body.safeParse(await request.json().catch(() => ({})));
     if (!parsed.success) throw new ApiError(400, "invalid_request", "Send `providers`: an array of 2–4 provider slugs.");
 
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
     const shown = parsed.data.only_differences ? differing : keys;
 
     await recordUsage(context, "/v1/compare", "POST", 200, Date.now() - started);
-    return NextResponse.json({
+    return apiJson(context, {
       object: "comparison",
       request_id: context.requestId,
       dimensions: shown,
@@ -73,6 +73,6 @@ export async function POST(request: Request) {
   } catch (error) {
     const { status, code, message } = normalizeApiError(error, context?.requestId);
     await recordUsage(context, "/v1/compare", "POST", status, Date.now() - started);
-    return NextResponse.json({ object: "error", request_id: context?.requestId, error: { code, message } }, { status });
+    return apiJson(context, { object: "error", request_id: context?.requestId, error: { code, message } }, { status }, error);
   }
 }

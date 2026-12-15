@@ -1,6 +1,6 @@
-import { NextResponse } from "next/server";
 import { loadProviderBySlug } from "@railor/core";
-import { ApiError, authenticate, recordUsage, normalizeApiError, type ApiContext } from "../../../../lib/api-auth";
+import { ApiError, authenticate, recordUsage, normalizeApiError, type PublicApiContext } from "../../../../lib/api-auth";
+import { apiJson } from "../../../../lib/v1";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,9 +14,9 @@ const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
  */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const started = Date.now();
-  let context: ApiContext | null = null;
+  let context: PublicApiContext | null = null;
   try {
-    context = await authenticate(request, { meter: "lookup" });
+    context = await authenticate(request, { anonymous: true });
     const { id } = await params;
     const row = await loadProviderBySlug(decodeURIComponent(id).toLowerCase());
     if (!row) throw new ApiError(404, "provider_not_found", `No provider with slug "${id}".`);
@@ -96,10 +96,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       last_verified_at: iso(row.provider.lastVerifiedAt),
     };
     await recordUsage(context, "/v1/providers/{id}", "GET", 200, Date.now() - started);
-    return NextResponse.json(body);
+    return apiJson(context, body);
   } catch (error) {
     const { status, code, message } = normalizeApiError(error, context?.requestId);
     await recordUsage(context, "/v1/providers/{id}", "GET", status, Date.now() - started);
-    return NextResponse.json({ object: "error", request_id: context?.requestId, error: { code, message } }, { status });
+    return apiJson(context, { object: "error", request_id: context?.requestId, error: { code, message } }, { status }, error);
   }
 }

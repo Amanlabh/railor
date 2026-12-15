@@ -30,7 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
   if (!session.organization) redirect("/welcome");
 
-  const [providers, corridors, walletBalanceCents, { entitlement, used }, sunday] = await Promise.all([
+  const [providers, corridors, walletBalanceCents, { entitlement, today, limits }, sunday] = await Promise.all([
     loadProviderNavigation(),
     getSavedCorridors(session.organization.id),
     // First signed-in visit also grants the one-time signup credit.
@@ -91,8 +91,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       walletBalanceCents={walletBalanceCents}
       planUsage={{
         name: planName(entitlement.plan),
-        used,
-        limit: entitlement.limits.apiRequests,
+        used: today,
+        limit: limits.perDay,
         accessUntil: entitlement.plan === "free" || !entitlement.validUntil ? null :
           new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" }).format(entitlement.validUntil),
       }}

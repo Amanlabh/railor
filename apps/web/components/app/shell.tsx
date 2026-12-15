@@ -397,8 +397,8 @@ export function AppShell({
           ) : (
             <section className={sidebarStyles.plan} aria-label="Workspace plan">
               <div className={sidebarStyles.planRow}><strong>{planUsage.name} plan</strong><Link href="/app/upgrade" aria-current={planActive ? "page" : undefined} onClick={() => setMobileOpen(false)}>Manage plan</Link></div>
-              <div className={sidebarStyles.planUsage}><span>Monthly API requests</span><span>{planUsage.used.toLocaleString("en-US")} / {planUsage.limit.toLocaleString("en-US")}</span></div>
-              <div className={sidebarStyles.planMeter} role="meter" aria-label="API requests used this month" aria-valuemin={0} aria-valuemax={planUsage.limit} aria-valuenow={Math.min(planUsage.limit, planUsage.used)}>
+              <div className={sidebarStyles.planUsage}><span>API requests today</span><span>{planUsage.used.toLocaleString("en-US")} / {planUsage.limit.toLocaleString("en-US")}</span></div>
+              <div className={sidebarStyles.planMeter} role="meter" aria-label="API requests used today" aria-valuemin={0} aria-valuemax={planUsage.limit} aria-valuenow={Math.min(planUsage.limit, planUsage.used)}>
                 <span style={{ width: `${Math.min(100, planUsage.used / planUsage.limit * 100)}%` }} />
               </div>
               {planUsage.accessUntil ? <p>Access through {planUsage.accessUntil}</p> : null}

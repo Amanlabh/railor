@@ -3,28 +3,54 @@ const mocks = vi.hoisted(() => ({ auth: vi.fn(), usage: vi.fn(), prices: vi.fn()
 vi.mock("server-only", () => ({}));
 vi.mock("../../../lib/api-auth", async original => ({ ...await original<typeof import("../../../lib/api-auth")>(), authenticate: mocks.auth, recordUsage: mocks.usage }));
 vi.mock("../../../lib/pricing", () => ({ runPriceCheck: mocks.prices }));
-const { POST } = await import("./route");
+const { GET, POST } = await import("./route");
 const body = { source_currency: "usd", destination_currency: "inr", amount: 1000, include_market: true };
 const context = { profile: "personal", country: "IN", direction: "receive", purpose: "personal" };
 async function call(input: unknown) { return POST(new Request("https://railor.test/v1/prices", { method: "POST", body: JSON.stringify(input) }), { params: Promise.resolve({}) }); }
 beforeEach(() => {
-  vi.clearAllMocks(); mocks.auth.mockResolvedValue({ organizationId: "org-price-test", mode: "test", requestId: "req-price-test", release: mocks.release });
+  vi.clearAllMocks(); mocks.auth.mockResolvedValue({ organizationId: "org-price-test", mode: "test", requestId: "req-price-test", tier: "free", verifiedChecks: false,
+    allowance: { tier: "free", perMinute: 60, perDay: 2000, remainingMinute: 59, remainingDay: 1999, resetMinute: Date.now() + 30_000, resetDay: Date.now() + 3_600_000 } });
   mocks.prices.mockImplementation(async (_org, input) => ({ input, reference: null, rows: [], unavailable: [], generatedAt: "2026-10-31T00:00:00Z" }));
 });
 describe("profile-aware pricing API", () => {
-  it("bills a comparison only when it returns a price", async () => {
-    expect((await call(body)).status).toBe(200);
-    expect(mocks.auth).toHaveBeenCalledWith(expect.any(Request), { meter: "comparison" });
-    expect(mocks.release).toHaveBeenCalledTimes(1);
-    mocks.prices.mockImplementation(async (_org, input) => ({ input, reference: null, rows: [{ providerSlug: "wise", basis: "live_public", recipientAmount: 91_000, partial: false, notes: [] }], unavailable: [], generatedAt: "2026-10-31T00:00:00Z" }));
-    expect((await call(body)).status).toBe(200);
-    expect(mocks.release).toHaveBeenCalledTimes(1);
-    expect((await call({ ...body, amount: 0 })).status).toBe(400);
-    expect(mocks.release).toHaveBeenCalledTimes(2);
+  it("serves callers with no key, without paid checks, and sends the rate-limit headers", async () => {
+    const response = await call(body);
+    expect(response.status).toBe(200);
+    expect(mocks.auth).toHaveBeenCalledWith(expect.any(Request), { anonymous: true });
+    expect(mocks.prices).toHaveBeenCalledWith("org-price-test", expect.anything(), { paidWork: false });
+    expect(response.headers.get("RateLimit-Limit")).toBe("60");
+    expect(response.headers.get("RateLimit-Remaining")).toBe("59");
+    expect(response.headers.get("X-RateLimit-Remaining-Day")).toBe("1999");
+    expect(response.headers.get("X-Railor-Tier")).toBe("free");
+  });
+  it("names the best complete everyday price, links each provider, and leaves welcome offers out of the ranking", async () => {
+    mocks.prices.mockImplementation(async (_org, input) => ({ input, reference: null, generatedAt: "2026-10-31T00:00:00Z", unavailable: [], rows: [
+      { providerSlug: "remitly", providerName: "Remitly", basis: "live_public", recipientAmount: 92_000, feeAmount: 0, feeCurrency: "USD", partial: false, notes: [], publicOffer: { kind: "first_transfer" } },
+      { providerSlug: "wise", providerName: "Wise", basis: "live_public", recipientAmount: 91_000, feeAmount: 6, feeCurrency: "USD", partial: false, notes: [], observedAt: new Date(Date.now() - 60_000).toISOString() },
+      { providerSlug: "western-union", providerName: "Western Union", basis: "published", recipientAmount: 89_500, feeAmount: 4, feeCurrency: "USD", partial: false, notes: [] },
+      { providerSlug: "sample", providerName: "Sample", basis: "market_estimate", recipientAmount: 95_000, feeAmount: null, feeCurrency: null, partial: false, notes: [] },
+    ] }));
+    const json = await (await call(body)).json();
+    expect(json.summary).toMatchObject({
+      best: { provider: "wise", recipient_amount: 91_000 },
+      lowest_fee: { provider: "western-union", fee_amount: 4, fee_currency: "USD" },
+      spread: { amount: 1_500, vs_provider: "western-union" },
+      ranked_count: 2,
+      text: "Wise delivers 91,000.00 INR for 1,000.00 USD, 1,500.00 INR more than Western Union.",
+    });
+    expect(json.summary.best.link).toMatch(/\/go\/wise\?from=USD&to=INR&amount=1000&src=api$/);
+    expect(json.data[1]).toMatchObject({ provider: "wise", age_seconds: expect.any(Number) });
+    expect(json.attribution).toMatchObject({ text: "Prices by Railor", url: expect.stringContaining("/app/prices?from=USD&to=INR&amount=1000") });
+  });
+  it("answers GET with query parameters, for agents and browsers", async () => {
+    const response = await GET(new Request("https://railor.test/v1/prices?from=usd&to=inr&amount=500&profile=personal&sender_country=in&direction=receive"), { params: Promise.resolve({}) });
+    expect(response.status).toBe(200);
+    expect(mocks.prices).toHaveBeenCalledWith("org-price-test", expect.objectContaining({ sourceCurrency: "USD", destinationCurrency: "INR", amount: 500, context: { profile: "personal", country: "IN", direction: "receive", purpose: "personal" } }), { paidWork: false });
+    expect((await GET(new Request("https://railor.test/v1/prices?from=usd&amount=500"), { params: Promise.resolve({}) })).status).toBe(400);
   });
   it("passes the complete customer context to the same engine as the app", async () => {
     const response = await call({ ...body, context }); expect(response.status).toBe(200);
-    expect(mocks.prices).toHaveBeenCalledWith("org-price-test", expect.objectContaining({ sourceCurrency: "USD", destinationCurrency: "INR", context }));
+    expect(mocks.prices).toHaveBeenCalledWith("org-price-test", expect.objectContaining({ sourceCurrency: "USD", destinationCurrency: "INR", context }), { paidWork: false });
     expect(await response.json()).toMatchObject({ context, comparison_scope: "profile_specific" });
   });
   it("rejects a partial or unsupported profile before calling providers", async () => {

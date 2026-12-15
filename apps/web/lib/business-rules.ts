@@ -3,7 +3,7 @@
  * Personal vs Business onboarding and company verification.
  */
 
-import { PLAN_LIMITS } from "./plans";
+import { API_TIERS } from "./plans";
 
 export const TEAM_SIZES = [
   { value: "1-5", label: "1–5 people", hint: "Founders & early team" },
@@ -178,7 +178,7 @@ export const PERSONAL_ONBOARDING_PLANS: OnboardingPlanOption[] = [
       "25 rate alerts: daily, weekly or smart",
       "50 saved pairs & 25 corridors",
       "10 monitors, exports & provider links",
-      `${PLAN_LIMITS.plus.apiRequests.toLocaleString("en-US")} API calls / month`,
+      `Free API: ${API_TIERS.free.perDay.toLocaleString("en-US")} requests / day`,
     ],
     cta: "Choose Personal",
   },
@@ -195,7 +195,7 @@ export const BUSINESS_ONBOARDING_PLANS: OnboardingPlanOption[] = [
       "Verified company workspace",
       "Live business & B2B fee comparison",
       "12 saved pairs & 3 corridors",
-      `${PLAN_LIMITS.free.apiRequests.toLocaleString("en-US")} API requests / month`,
+      `Free API: ${API_TIERS.free.perDay.toLocaleString("en-US")} requests / day`,
     ],
     cta: "Continue on Free",
   },
@@ -209,7 +209,7 @@ export const BUSINESS_ONBOARDING_PLANS: OnboardingPlanOption[] = [
       "200 saved pairs & 50 corridors",
       "100 rate alerts & 25 monitors",
       "Payment audit, payroll pricing & rules",
-      `${PLAN_LIMITS.business.apiRequests.toLocaleString("en-US")} API requests / month`,
+      `API at ${API_TIERS.business.perMinute} / minute, ${API_TIERS.business.perDay.toLocaleString("en-US")} / day`,
     ],
     cta: "Select Business",
   },

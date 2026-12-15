@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
 import { createPolicyVersion, getPolicy } from "@railor/core";
 import { PolicyRules } from "@railor/types";
 import { ApiError, authenticate, recordUsage, normalizeApiError, snake, type ApiContext } from "../../../../../lib/api-auth";
+import { apiJson } from "../../../../../lib/v1";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,7 +32,7 @@ export async function POST(request: Request, { params }: Params) {
 
     const version = await createPolicyVersion(context.organizationId, id, parsedRules.data);
     await recordUsage(context, "/v1/policies/:id/versions", "POST", 200, Date.now() - started);
-    return NextResponse.json({
+    return apiJson(context, {
       object: "policy_version",
       request_id: context.requestId,
       data: snake(version as unknown as Record<string, unknown>),
@@ -40,6 +40,6 @@ export async function POST(request: Request, { params }: Params) {
   } catch (error) {
     const { status, code, message } = normalizeApiError(error, context?.requestId);
     await recordUsage(context, "/v1/policies/:id/versions", "POST", status, Date.now() - started);
-    return NextResponse.json({ object: "error", request_id: context?.requestId, error: { code, message } }, { status });
+    return apiJson(context, { object: "error", request_id: context?.requestId, error: { code, message } }, { status }, error);
   }
 }

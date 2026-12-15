@@ -28,6 +28,15 @@ function originAllowed(request: NextRequest): boolean {
   return false;
 }
 
+/** /v1 takes bearer keys only and sets no cookies, so other sites may call it from a browser and read the limit headers. */
+const V1_CORS: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type, Idempotency-Key",
+  "Access-Control-Expose-Headers": "RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, X-RateLimit-Limit-Day, X-RateLimit-Remaining-Day, X-Railor-Tier, Retry-After",
+  "Access-Control-Max-Age": "86400",
+};
+
 export function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const requestHost = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? request.nextUrl.host;
@@ -55,6 +64,9 @@ export function middleware(request: NextRequest) {
   // Canonicalize pages and auth before issuing host-bound cookies. API requests
   // stay on their original host: fetch drops bearer credentials across hosts.
   // Dedicated admin subdomain (`admin.railor.xyz`) keeps its own host.
+  if (path.startsWith("/v1/") && request.method === "OPTIONS") {
+    return new NextResponse(null, { status: 204, headers: V1_CORS });
+  }
   if (!adminHost && canonicalRedirectEnabled() && (!api || path.startsWith("/api/auth/"))) {
     try {
       const canonical = new URL(appOrigin());
@@ -108,6 +120,7 @@ export function middleware(request: NextRequest) {
     : NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", policy);
   response.headers.set("X-Frame-Options", "DENY");
+  if (path.startsWith("/v1/")) for (const [name, value] of Object.entries(V1_CORS)) response.headers.set(name, value);
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");

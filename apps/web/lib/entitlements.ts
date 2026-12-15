@@ -1,9 +1,10 @@
 import "server-only";
 import { cache } from "react";
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { monthStart } from "@railor/core";
-import { debitWalletUsage, getDb, organizationEntitlements, organizations, rateLimitBuckets, type RailorDb } from "@railor/database";
-import { COMPARISON_PRICE_USD, COMPARISONS_PER_CENT, effectivePlan, PLAN_LIMITS } from "./plans";
+import { getDb, organizationEntitlements, organizations, rateLimitBuckets, type RailorDb } from "@railor/database";
+import { API_TIERS, apiTierFor, effectivePlan, PLAN_LIMITS } from "./plans";
+import { limitKey } from "./rate-limit";
 
 export async function getEntitlement(organizationId: string, db?: RailorDb) {
   const connection = db ?? await getDb();
@@ -12,18 +13,23 @@ export async function getEntitlement(organizationId: string, db?: RailorDb) {
   return { plan, limits: PLAN_LIMITS[plan], validUntil: row?.validUntil ?? null, status: row?.status === "revoked" ? "revoked" : row && row.plan !== "free" && plan === "free" ? "expired" : "active" };
 }
 
-/** Uses the same monthly counter that enforces the workspace API allowance. */
+/** This month's requests, today's requests against the daily limit, and the workspace's API tier. */
 export const getWorkspaceApiUsage = cache(async (organizationId: string) => {
   const db = await getDb();
   const since = monthStart();
-  const [entitlement, [usage]] = await Promise.all([
+  const day = Math.floor(Date.now() / DAY_MS) * DAY_MS;
+  const [entitlement, rows] = await Promise.all([
     getEntitlement(organizationId, db),
-    db.select({ count: rateLimitBuckets.count }).from(rateLimitBuckets)
-      .where(and(eq(rateLimitBuckets.key, `api-month:${organizationId}`), eq(rateLimitBuckets.windowStart, since)))
-      .limit(1),
+    db.select({ key: rateLimitBuckets.key, windowStart: rateLimitBuckets.windowStart, count: rateLimitBuckets.count }).from(rateLimitBuckets)
+      .where(sql`(${rateLimitBuckets.key} = ${`api-month:${organizationId}`} and ${rateLimitBuckets.windowStart} = ${since})
+        or (${rateLimitBuckets.key} = ${limitKey("api-day", `org:${organizationId}`)} and ${rateLimitBuckets.windowStart} = ${new Date(day)})`),
   ]);
-  return { entitlement, used: usage?.count ?? 0, since };
+  const tier = apiTierFor(entitlement.plan);
+  const count = (prefix: string) => rows.find((row) => row.key.startsWith(prefix))?.count ?? 0;
+  return { entitlement, used: count("api-month:"), today: count("api-day:"), since, tier, limits: API_TIERS[tier] };
 });
+
+const DAY_MS = 86_400_000;
 
 /** Serializes quota checks and resource creation against the organization's stable row. */
 export async function withOrgLock<T>(organizationId: string, action: (db: RailorDb, entitlement: Awaited<ReturnType<typeof getEntitlement>>) => Promise<T>): Promise<T> {
@@ -36,86 +42,34 @@ export async function withOrgLock<T>(organizationId: string, action: (db: Railor
 }
 
 const nextMonth = (now: Date) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
-/** Window of the counters that never roll over: comparisons paid for from the wallet. */
-const ALL_TIME = new Date(0);
-const NEVER = new Date(Date.UTC(9999, 0, 1));
 
 function addToCounter(db: RailorDb, key: string, windowStart: Date, expiresAt: Date, by = 1) {
   return db.insert(rateLimitBuckets).values({ key, windowStart, expiresAt, count: by })
     .onConflictDoUpdate({ target: [rateLimitBuckets.key, rateLimitBuckets.windowStart], set: { count: sql`${rateLimitBuckets.count} + ${by}` } });
 }
 
-export type ComparisonReservation =
-  | { ok: true; release: () => Promise<void> }
-  | { ok: false; reason: "key_cap" | "insufficient_balance" };
-
 /**
- * Pays for one comparison: from the plan's monthly allowance first, then from
- * the wallet. One cent buys two comparisons; a half that was paid for and not
- * used stays for the next one. `release` gives the comparison back when the
- * call returned no price.
+ * Counts one API request for the month: the workspace's usage figure, and the key's own
+ * monthly cap when an owner set one. Speed limits are enforced before this (api-auth).
+ * Returns false, counting nothing, when the key has reached its own cap.
  */
-export async function reserveComparison(organizationId: string, keyId: string, keyCap: number | null, requestId: string): Promise<ComparisonReservation> {
-  return withOrgLock(organizationId, async (tx, entitlement): Promise<ComparisonReservation> => {
-    const now = new Date();
-    const month = monthStart(now);
-    const orgKey = `api-month:${organizationId}`;
-    const perKey = `api-month-key:${keyId}`;
-    const usedKey = `payg-used:${organizationId}`;
-    const centsKey = `payg-cents:${organizationId}`;
-    const rows = await tx.select().from(rateLimitBuckets).where(or(
-      and(eq(rateLimitBuckets.windowStart, month), inArray(rateLimitBuckets.key, [orgKey, perKey])),
-      and(eq(rateLimitBuckets.windowStart, ALL_TIME), inArray(rateLimitBuckets.key, [usedKey, centsKey])),
-    ));
-    const count = (key: string) => rows.find((r) => r.key === key)?.count ?? 0;
-    if (keyCap !== null && count(perKey) >= keyCap) return { ok: false, reason: "key_cap" };
-
-    const fromPlan = count(orgKey) < entitlement.limits.apiRequests;
-    if (fromPlan) {
-      await addToCounter(tx, orgKey, month, nextMonth(now));
-    } else {
-      const owed = Math.ceil((count(usedKey) + 1) / COMPARISONS_PER_CENT) - count(centsKey);
-      if (owed > 0) {
-        const debit = await debitWalletUsage(tx, {
-          organizationId,
-          amountCents: owed,
-          label: `API comparisons × ${owed * COMPARISONS_PER_CENT}`,
-          reference: "api_comparison",
-          idempotencyKey: `usage:api_comparison:${requestId}`,
-          metadata: { unitPriceUsd: COMPARISON_PRICE_USD },
-        });
-        if (!debit.ok) return { ok: false, reason: "insufficient_balance" };
-        await addToCounter(tx, centsKey, ALL_TIME, NEVER, owed);
-      }
-      await addToCounter(tx, usedKey, ALL_TIME, NEVER);
-    }
-    await addToCounter(tx, perKey, month, nextMonth(now));
-
-    const taken: [string, Date][] = [fromPlan ? [orgKey, month] : [usedKey, ALL_TIME], [perKey, month]];
-    return {
-      ok: true,
-      release: async () => {
-        const db = await getDb();
-        for (const [key, windowStart] of taken) {
-          await db.update(rateLimitBuckets).set({ count: sql`greatest(${rateLimitBuckets.count} - 1, 0)` })
-            .where(and(eq(rateLimitBuckets.key, key), eq(rateLimitBuckets.windowStart, windowStart)));
-        }
-      },
-    };
-  });
-}
-
-export async function consumeApiAllowance(organizationId: string, keyId: string, keyCap: number | null): Promise<boolean> {
-  // Persistent counters survive usage-rollup pruning. Organization and optional per-key caps are atomic.
-  return withOrgLock(organizationId, async (tx, entitlement) => {
-    const now = new Date();
-    const month = monthStart(now);
-    const orgKey = `api-month:${organizationId}`;
-    const perKey = `api-month-key:${keyId}`;
-    const rows = await tx.select().from(rateLimitBuckets).where(sql`${rateLimitBuckets.windowStart} = ${month} and ${rateLimitBuckets.key} in (${orgKey}, ${perKey})`);
-    if ((rows.find((r) => r.key === orgKey)?.count ?? 0) >= entitlement.limits.apiRequests ||
-        (keyCap !== null && (rows.find((r) => r.key === perKey)?.count ?? 0) >= keyCap)) return false;
-    for (const key of [orgKey, perKey]) await addToCounter(tx, key, month, nextMonth(now));
-    return true;
-  });
+export async function countApiRequest(organizationId: string, keyId: string, keyCap: number | null): Promise<boolean> {
+  const db = await getDb();
+  const now = new Date();
+  const month = monthStart(now);
+  const perKey = `api-month-key:${keyId}`;
+  if (keyCap !== null) {
+    // Atomic: the row only grows while it is under the cap, so concurrent requests cannot overrun it.
+    const [row] = await db.insert(rateLimitBuckets).values({ key: perKey, windowStart: month, expiresAt: nextMonth(now), count: 1 })
+      .onConflictDoUpdate({
+        target: [rateLimitBuckets.key, rateLimitBuckets.windowStart],
+        set: { count: sql`${rateLimitBuckets.count} + 1` },
+        setWhere: sql`${rateLimitBuckets.count} < ${keyCap}`,
+      }).returning({ count: rateLimitBuckets.count });
+    if (!row || row.count > keyCap) return false;
+  } else {
+    await addToCounter(db, perKey, month, nextMonth(now));
+  }
+  await addToCounter(db, `api-month:${organizationId}`, month, nextMonth(now));
+  return true;
 }

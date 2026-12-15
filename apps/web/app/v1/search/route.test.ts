@@ -5,6 +5,8 @@ const mocks = vi.hoisted(() => {
   return { ApiError, auth: vi.fn(), active: vi.fn(), defaultActive: vi.fn(), policy: vi.fn(), preview: vi.fn(), parse: vi.fn(), usage: vi.fn() };
 });
 vi.mock("../../../lib/api-auth", () => ({ ApiError: mocks.ApiError, authenticate: mocks.auth, recordUsage: mocks.usage }));
+vi.mock("server-only", () => ({}));
+vi.mock("../../../lib/v1", () => ({ apiJson: (_context: unknown, body: unknown, init?: ResponseInit) => Response.json(body, init) }));
 vi.mock("@railor/core", () => ({ getActivePolicyVersion: mocks.active, getDefaultActivePolicy: mocks.defaultActive, getPolicy: mocks.policy, searchPreview: mocks.preview }));
 vi.mock("../../../lib/decisions", () => ({ buildFetchQuote: () => vi.fn(), parsePaymentIntentBody: mocks.parse }));
 vi.mock("../../../lib/platform-pricing", () => ({ platformQuoteProviders: () => [] }));

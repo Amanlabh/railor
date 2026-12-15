@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
 import { createPolicy, listPolicies } from "@railor/core";
 import { PolicyRules } from "@railor/types";
 import { ApiError, authenticate, recordUsage, normalizeApiError, snake, type ApiContext } from "../../../lib/api-auth";
+import { apiJson } from "../../../lib/v1";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ export async function GET(request: Request) {
     context = await authenticate(request);
     const rows = await listPolicies(context.organizationId);
     await recordUsage(context, "/v1/policies", "GET", 200, Date.now() - started);
-    return NextResponse.json({
+    return apiJson(context, {
       object: "list",
       request_id: context.requestId,
       data: rows.map((r) => snake(r as unknown as Record<string, unknown>)),
@@ -22,7 +22,7 @@ export async function GET(request: Request) {
   } catch (error) {
     const { status, code, message } = normalizeApiError(error, context?.requestId);
     await recordUsage(context, "/v1/policies", "GET", status, Date.now() - started);
-    return NextResponse.json({ object: "error", request_id: context?.requestId, error: { code, message } }, { status });
+    return apiJson(context, { object: "error", request_id: context?.requestId, error: { code, message } }, { status }, error);
   }
 }
 
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
 
     const { policy, version } = await createPolicy(context.organizationId, name, parsedRules.data);
     await recordUsage(context, "/v1/policies", "POST", 200, Date.now() - started);
-    return NextResponse.json({
+    return apiJson(context, {
       object: "policy",
       request_id: context.requestId,
       data: { ...snake(policy as unknown as Record<string, unknown>), initial_version: snake(version as unknown as Record<string, unknown>) },
@@ -58,6 +58,6 @@ export async function POST(request: Request) {
   } catch (error) {
     const { status, code, message } = normalizeApiError(error, context?.requestId);
     await recordUsage(context, "/v1/policies", "POST", status, Date.now() - started);
-    return NextResponse.json({ object: "error", request_id: context?.requestId, error: { code, message } }, { status });
+    return apiJson(context, { object: "error", request_id: context?.requestId, error: { code, message } }, { status }, error);
   }
 }

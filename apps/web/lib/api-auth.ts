@@ -1,35 +1,51 @@
 import "server-only";
 import { and, eq, isNull } from "drizzle-orm";
 import { apiKeys, apiUsage, ensureMigrated, getDb } from "@railor/database";
-import { consumeApiAllowance, reserveComparison } from "./entitlements";
-import { COMPARISON_PRICE_USD, FREE_LOOKUPS_PER_DAY, FREE_PROVIDER_CHECKS_PER_DAY } from "./plans";
+import { countApiRequest, getEntitlement } from "./entitlements";
+import { API_TIERS, apiTierFor, type ApiTier } from "./plans";
 import { randomUUID } from "node:crypto";
 import { hashApiKey } from "./auth";
-import { checkBurstLimit, consumeLimit } from "./rate-limit";
+import { requestIdentity, takeLimit } from "./rate-limit";
+import { agentNetwork } from "./agent-networks";
+import { siteOrigin } from "./seo";
 import { ZodError } from "zod";
 import { keyForAccessToken, TOKEN_PREFIX } from "./oauth-server";
+
+/** How much of this tier's speed a caller has left, for the RateLimit headers. */
+export interface ApiAllowance {
+  tier: ApiTier;
+  perMinute: number;
+  perDay: number;
+  remainingMinute: number;
+  remainingDay: number;
+  /** Epoch milliseconds. */
+  resetMinute: number;
+  resetDay: number;
+}
 
 export interface ApiContext {
   organizationId: string;
   keyId: string;
   mode: "test" | "live";
   requestId: string;
-  /** Gives back the comparison this request reserved; set only for comparisons. */
-  release?: () => Promise<void>;
+  tier: ApiTier;
+  allowance: ApiAllowance;
+  /** Business and Enterprise: a price check may start a Google-grounded verification. */
+  verifiedChecks: boolean;
 }
 
-/**
- * What a request costs. "comparison": every provider's price, taken from the
- * plan and then the wallet. "lookup" and "provider_check": free, with a daily
- * limit. "call": every other endpoint, one request from the plan.
- */
-export type Meter = "call" | "comparison" | "lookup" | "provider_check";
+/** A caller on a public endpoint: a workspace key, or nobody (limited per network address). */
+export interface PublicApiContext extends Omit<ApiContext, "organizationId" | "keyId"> {
+  organizationId: string | null;
+  keyId: string | null;
+}
 
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
     message: string,
+    readonly headers?: Record<string, string>,
   ) {
     super(message);
   }
@@ -44,16 +60,85 @@ export function normalizeApiError(error: unknown, requestId?: string) {
   return { status: 500, code: "internal_error", message: "Railor could not complete this request. Check its status before retrying." };
 }
 
+/** Standard rate-limit headers (IETF draft names plus the common X- forms) for any API response. */
+export function rateLimitHeaders(allowance: ApiAllowance | undefined | null): Record<string, string> {
+  if (!allowance) return {};
+  const resetSeconds = Math.max(Math.ceil((allowance.resetMinute - Date.now()) / 1000), 0);
+  return {
+    "RateLimit-Limit": String(allowance.perMinute),
+    "RateLimit-Remaining": String(allowance.remainingMinute),
+    "RateLimit-Reset": String(resetSeconds),
+    "X-RateLimit-Limit": String(allowance.perMinute),
+    "X-RateLimit-Remaining": String(allowance.remainingMinute),
+    "X-RateLimit-Reset": String(Math.ceil(allowance.resetMinute / 1000)),
+    "X-RateLimit-Limit-Day": String(allowance.perDay),
+    "X-RateLimit-Remaining-Day": String(allowance.remainingDay),
+    "X-Railor-Tier": allowance.tier,
+  };
+}
+
+const MINUTE_MS = 60_000;
+const DAY_MS = 86_400_000;
+
+/** Takes one request from a caller's per-minute and per-day allowance, or throws a 429 that says how to get more. */
+async function takeSpeed(tier: ApiTier, identity: string): Promise<ApiAllowance> {
+  const limits = API_TIERS[tier];
+  const minute = await takeLimit("api-minute", identity, limits.perMinute, MINUTE_MS);
+  const base = { tier, perMinute: limits.perMinute, perDay: limits.perDay, resetMinute: minute.resetAt };
+  if (!minute.ok) {
+    const allowance = { ...base, remainingMinute: 0, remainingDay: 0, resetDay: 0 };
+    const wait = Math.max(Math.ceil((minute.resetAt - Date.now()) / 1000), 1);
+    throw new ApiError(429, "rate_limited", `${limits.name} allows ${limits.perMinute} requests a minute. Retry in ${wait} seconds. ${upgradeHint(tier)}`,
+      { ...rateLimitHeaders(allowance), "Retry-After": String(wait) });
+  }
+  const day = await takeLimit("api-day", identity, limits.perDay, DAY_MS);
+  const allowance = { ...base, remainingMinute: minute.remaining, remainingDay: day.remaining, resetDay: day.resetAt };
+  if (!day.ok) {
+    const wait = Math.max(Math.ceil((day.resetAt - Date.now()) / 1000), 1);
+    throw new ApiError(429, "daily_limit_reached", `${limits.name} allows ${limits.perDay.toLocaleString("en-US")} requests a day; they reset at midnight UTC. ${upgradeHint(tier)}`,
+      { ...rateLimitHeaders(allowance), "Retry-After": String(wait) });
+  }
+  return allowance;
+}
+
+function upgradeHint(tier: ApiTier): string {
+  const origin = siteOrigin();
+  if (tier === "agent") return `To have your own allowance of ${API_TIERS.free.perMinute} a minute, add a free Railor API key to your GPT or connector: ${origin}/app/developers`;
+  if (tier === "anonymous") return `A free API key raises this to ${API_TIERS.free.perMinute} a minute and ${API_TIERS.free.perDay.toLocaleString("en-US")} a day: ${origin}/app/developers`;
+  if (tier === "free") return `Business raises it to ${API_TIERS.business.perMinute} a minute and ${API_TIERS.business.perDay.toLocaleString("en-US")} a day: ${origin}/pricing`;
+  return `For more, contact Railor: ${origin}/contact`;
+}
+
+type AuthOptions = {
+  /** The MCP endpoint also takes OAuth access tokens from chat apps. */
+  oauth?: boolean;
+  /** Public data only: a request with no key is served at the "No key" tier, limited per network address. */
+  anonymous?: boolean;
+};
+
 /**
  * Bearer-key authentication for /v1. Keys are stored hashed; the presented key
- * is hashed and compared, never looked up in plaintext.
+ * is hashed and compared, never looked up in plaintext. Every request counts the
+ * same; the workspace's tier sets the per-minute and per-day limits.
  */
-export async function authenticate(request: Request, options: { oauth?: boolean; meter?: Meter } = {}): Promise<ApiContext> {
+export async function authenticate(request: Request, options: AuthOptions & { anonymous: true }): Promise<PublicApiContext>;
+export async function authenticate(request: Request, options?: AuthOptions): Promise<ApiContext>;
+export async function authenticate(request: Request, options: AuthOptions = {}): Promise<ApiContext | PublicApiContext> {
   await ensureMigrated();
   const header = request.headers.get("authorization") ?? "";
   const presented = header.replace(/^Bearer\s+/i, "").trim();
+  const requestId = `req_${randomUUID().replace(/-/g, "").slice(0, 24)}`;
   if (!presented) {
-    throw new ApiError(401, "missing_api_key", "Provide an API key as `Authorization: Bearer rail_…`.");
+    if (options.anonymous) {
+      // ChatGPT and Claude send every user's requests from a few published addresses: each gets one shared,
+      // larger allowance instead of all their users sharing the "No key" one of a single address.
+      const address = requestIdentity(request);
+      const network = await agentNetwork(address);
+      const tier = network ? "agent" : "anonymous";
+      const allowance = await takeSpeed(tier, network ? `agent:${network}` : `ip:${address}`);
+      return { organizationId: null, keyId: null, mode: "live", requestId, tier, allowance, verifiedChecks: false };
+    }
+    throw new ApiError(401, "missing_api_key", `Provide an API key as \`Authorization: Bearer rail_…\`. Keys are free: ${siteOrigin()}/app/developers`);
   }
 
   const db = await getDb();
@@ -70,16 +155,11 @@ export async function authenticate(request: Request, options: { oauth?: boolean;
 
   if (!key) throw new ApiError(401, oauthToken ? "invalid_token" : "invalid_api_key", oauthToken ? "That access token has expired or was revoked. Reconnect the app." : "That API key is not valid.");
 
-  if (!await checkBurstLimit(key.id)) {
-    throw new ApiError(
-      429,
-      "rate_limited",
-      "Too many requests for this key in a short window. Slow down and retry shortly.",
-    );
+  const tier = apiTierFor((await getEntitlement(key.organizationId, db)).plan);
+  const allowance = await takeSpeed(tier, `org:${key.organizationId}`);
+  if (!await countApiRequest(key.organizationId, key.id, key.monthlyRequestCap)) {
+    throw new ApiError(429, "quota_exceeded", "This API key has used the monthly cap its owner set. Raise the cap under Developers, or wait for the next calendar month.", rateLimitHeaders(allowance));
   }
-
-  const requestId = `req_${randomUUID().replace(/-/g, "").slice(0, 24)}`;
-  const release = await takeAllowance(options.meter ?? "call", key, requestId);
 
   await db.update(apiKeys).set({ lastUsedAt: new Date() }).where(eq(apiKeys.id, key.id));
 
@@ -88,42 +168,14 @@ export async function authenticate(request: Request, options: { oauth?: boolean;
     keyId: key.id,
     mode: key.mode,
     requestId,
-    ...(release ? { release } : {}),
+    tier,
+    allowance,
+    verifiedChecks: API_TIERS[tier].verifiedChecks,
   };
 }
 
-async function takeAllowance(meter: Meter, key: { id: string; organizationId: string; monthlyRequestCap: number | null }, requestId: string): Promise<(() => Promise<void>) | undefined> {
-  if (meter === "lookup" || meter === "provider_check") {
-    const [scope, limit, what] = meter === "lookup"
-      ? ["free-lookups", FREE_LOOKUPS_PER_DAY, "lookups"] as const
-      : ["free-provider-check", FREE_PROVIDER_CHECKS_PER_DAY, "provider checks"] as const;
-    if (!await consumeLimit(scope, key.organizationId, limit, 86_400_000)) {
-      throw new ApiError(429, "daily_limit_reached", `This account has used today's ${limit.toLocaleString("en-US")} free ${what}. They reset at midnight UTC.`);
-    }
-    return undefined;
-  }
-  const overQuota = () => new ApiError(429, "quota_exceeded", "The workspace or API key has used its monthly request allowance. Upgrade or wait for the next calendar month.");
-  if (meter === "call") {
-    if (!await consumeApiAllowance(key.organizationId, key.id, key.monthlyRequestCap)) throw overQuota();
-    return undefined;
-  }
-  const taken = await reserveComparison(key.organizationId, key.id, key.monthlyRequestCap, requestId);
-  if (taken.ok) return taken.release;
-  if (taken.reason === "key_cap") throw overQuota();
-  throw new ApiError(402, "insufficient_balance", `This month's plan comparisons are used and the wallet is empty. Upgrade or add credit; each extra comparison is $${COMPARISON_PRICE_USD}.`);
-}
-
-/** Gives back a comparison that returned no price. A failure here must not replace the answer the caller gets. */
-export async function releaseComparison(context: ApiContext | null): Promise<void> {
-  try {
-    await context?.release?.();
-  } catch (error) {
-    console.error(JSON.stringify({ event: "api_release_failed", requestId: context?.requestId, errorType: error instanceof Error ? error.name : "UnknownError" }));
-  }
-}
-
 export async function recordUsage(
-  context: ApiContext | null,
+  context: PublicApiContext | null,
   endpoint: string,
   method: string,
   status: number,

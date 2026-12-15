@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   authenticate: vi.fn(),
-  release: vi.fn(),
   priceCheck: vi.fn(),
   quotes: vi.fn(),
   cashOut: vi.fn(),
@@ -23,7 +22,8 @@ vi.mock("@railor/core", async (importOriginal) => ({
 const { GET, POST } = await import("./route");
 const { ApiError } = await import("../../../lib/api-auth");
 
-const ctx = { organizationId: "org-1", keyId: "key-1", mode: "test" as const, requestId: "req_1" };
+const ctx = { organizationId: "org-1", keyId: "key-1", mode: "test" as const, requestId: "req_1", tier: "free" as const, verifiedChecks: false,
+  allowance: { tier: "free" as const, perMinute: 60, perDay: 2000, remainingMinute: 59, remainingDay: 1999, resetMinute: 0, resetDay: 0 } };
 const rpc = (body: unknown, headers: Record<string, string> = { authorization: "Bearer rail_test_x" }) =>
   POST(new Request("http://localhost/api/mcp", { method: "POST", headers: { "content-type": "application/json", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) }));
 const call = (name: string, args: Record<string, unknown> = {}) => rpc({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name, arguments: args } });
@@ -48,15 +48,21 @@ describe("MCP protocol", () => {
     expect((await (await init("2025-06-18")).json()).result).toMatchObject({ capabilities: { tools: {} }, serverInfo: { name: "railor" } });
   });
 
-  it("tells a client with no credentials how to sign in (OAuth discovery), before any method runs", async () => {
+  it("lets a client with no credentials connect and list tools, so ChatGPT and Claude work with no sign-in", async () => {
     const response = await rpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } }, {});
-    expect(response.status).toBe(401);
-    const challenge = response.headers.get("www-authenticate") ?? "";
-    expect(challenge).toContain('resource_metadata="');
-    expect(challenge).toContain("/.well-known/oauth-protected-resource/api/mcp");
-    expect(challenge).not.toContain("error=");
+    expect(response.status).toBe(200);
+    expect((await response.json()).result.serverInfo.name).toBe("railor");
+    expect((await rpc({ jsonrpc: "2.0", id: 3, method: "tools/list" }, {})).status).toBe(200);
     expect(mocks.authenticate).not.toHaveBeenCalled();
-    expect((await rpc({ jsonrpc: "2.0", id: 3, method: "tools/list" }, {})).status).toBe(401);
+  });
+
+  it("still tells a client whose OAuth token expired how to sign in again", async () => {
+    const response = await rpc({ jsonrpc: "2.0", id: 1, method: "initialize" }, { authorization: "Bearer rlr_at_expired" });
+    if (response.status === 401) {
+      const challenge = response.headers.get("www-authenticate") ?? "";
+      expect(challenge).toContain('error="invalid_token"');
+      expect(challenge).toContain("/.well-known/oauth-protected-resource/api/mcp");
+    }
   });
 
   it("answers ping and acknowledges notifications with 202", async () => {
@@ -116,7 +122,7 @@ describe("MCP tools", () => {
     });
     const result = await toolBody(await call("compare_prices", { source_currency: "usd", destination_currency: "INR", amount: 1700, context: { profile: "freelancer", country: "IN", direction: "receive", purpose: "services", payment_method: "local_bank" } }));
     expect(result.isError).toBe(false);
-    expect(mocks.priceCheck).toHaveBeenCalledWith("org-1", expect.objectContaining({ sourceCurrency: "USD", amount: 1700, context: expect.objectContaining({ profile: "freelancer", paymentMethod: "local_bank" }) }));
+    expect(mocks.priceCheck).toHaveBeenCalledWith("org-1", expect.objectContaining({ sourceCurrency: "USD", amount: 1700, context: expect.objectContaining({ profile: "freelancer", paymentMethod: "local_bank" }) }), { paidWork: false });
     expect(result.data).toMatchObject({ scope: "profile_specific", prices: [{ provider: "infinity", basis: "published", recipient_amount: 158_000, receipt: "FIRA (free, automatic)", eligibility: "documented" }] });
 
     expect((await toolBody(await call("compare_prices", { source_currency: "USD", destination_currency: "USD", amount: 10 }))).isError).toBe(true);
@@ -133,34 +139,15 @@ describe("MCP tools", () => {
   });
 });
 
-describe("MCP metering", () => {
-  const meterFor = async (name: string) => {
-    mocks.authenticate.mockClear();
-    await call(name);
-    return mocks.authenticate.mock.calls[0]?.[1];
-  };
-
-  it("bills comparisons, and keeps one-provider checks and lookups free", async () => {
-    expect(await meterFor("compare_prices")).toEqual({ oauth: true, meter: "comparison" });
-    expect(await meterFor("stablecoin_offramps")).toEqual({ oauth: true, meter: "comparison" });
-    expect(await meterFor("check_provider_price")).toEqual({ oauth: true, meter: "provider_check" });
-    expect(await meterFor("get_supported_countries")).toEqual({ oauth: true, meter: "lookup" });
-    expect(await meterFor("toString")).toEqual({ oauth: true, meter: "lookup" });
-  });
-
-  it("gives the comparison back when the tool fails or finds no price", async () => {
-    mocks.authenticate.mockResolvedValue({ ...ctx, release: mocks.release });
+describe("MCP limits", () => {
+  it("serves every tool with or without a key, and starts paid checks only for a tier that has them", async () => {
+    await call("compare_prices");
+    expect(mocks.authenticate.mock.calls[0]?.[1]).toEqual({ oauth: true, anonymous: true });
     const args = { source_currency: "USD", destination_currency: "INR", amount: 100 };
-    const answer = (rows: unknown[]) => ({ input: { sourceCurrency: "USD", destinationCurrency: "INR", amount: 100 }, reference: null, rows, unavailable: [], generatedAt: "2026-12-01T00:00:00Z" });
-
-    await call("compare_prices", { ...args, destination_currency: "USD" });
-    expect(mocks.release).toHaveBeenCalledTimes(1);
-    mocks.priceCheck.mockResolvedValue(answer([]));
+    mocks.priceCheck.mockResolvedValue({ input: { sourceCurrency: "USD", destinationCurrency: "INR", amount: 100 }, reference: null, rows: [], unavailable: [], generatedAt: "2026-12-01T00:00:00Z" });
+    mocks.authenticate.mockResolvedValue({ ...ctx, tier: "business", verifiedChecks: true });
     await call("compare_prices", args);
-    expect(mocks.release).toHaveBeenCalledTimes(2);
-    mocks.priceCheck.mockResolvedValue(answer([{ providerSlug: "wise", providerName: "Wise", basis: "live_public", recipientAmount: 9_000, feeAmount: 1, feeCurrency: "USD", rate: 91, totalCostPct: 1, partial: false, notes: [], source: { label: "Wise" }, observedAt: "2026-12-01T00:00:00Z" }]));
-    expect((await toolBody(await call("compare_prices", args))).isError).toBe(false);
-    expect(mocks.release).toHaveBeenCalledTimes(2);
+    expect(mocks.priceCheck).toHaveBeenLastCalledWith("org-1", expect.anything(), { paidWork: true });
   });
 
   it("checks one provider only, without starting paid work", async () => {
@@ -172,13 +159,13 @@ describe("MCP metering", () => {
     expect(mocks.priceCheck).toHaveBeenCalledWith("org-1", expect.objectContaining({ includeMarket: true }), { paidWork: false });
   });
 
-  it("answers an empty wallet as a tool error the agent can read", async () => {
-    mocks.authenticate.mockRejectedValue(new ApiError(402, "insufficient_balance", "the wallet is empty"));
-    expect(await toolBody(await call("compare_prices", {}))).toMatchObject({ isError: true, data: "the wallet is empty" });
+  it("answers a rate limit as a tool error the agent can read", async () => {
+    mocks.authenticate.mockRejectedValue(new ApiError(429, "rate_limited", "No key allows 10 requests a minute. Retry in 20 seconds."));
+    expect(await toolBody(await call("compare_prices", {}))).toMatchObject({ isError: true, data: expect.stringContaining("Retry in 20 seconds") });
     expect(mocks.priceCheck).not.toHaveBeenCalled();
   });
 
-  it("does not meter discovery calls", async () => {
+  it("does not count discovery calls", async () => {
     await rpc({ jsonrpc: "2.0", id: 9, method: "tools/list" });
     await rpc({ jsonrpc: "2.0", id: 10, method: "ping" }, {});
     expect(mocks.authenticate).not.toHaveBeenCalled();

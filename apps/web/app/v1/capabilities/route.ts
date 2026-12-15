@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { listCapabilities } from "@railor/core";
-import { ApiError, authenticate, recordUsage, normalizeApiError, type ApiContext } from "../../../lib/api-auth";
+import { ApiError, authenticate, recordUsage, normalizeApiError, type PublicApiContext } from "../../../lib/api-auth";
+import { apiJson } from "../../../lib/v1";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,9 +26,9 @@ const Query = z.object({
  */
 export async function GET(request: Request) {
   const started = Date.now();
-  let context: ApiContext | null = null;
+  let context: PublicApiContext | null = null;
   try {
-    context = await authenticate(request, { meter: "lookup" });
+    context = await authenticate(request, { anonymous: true });
     const url = new URL(request.url);
     const parsed = Query.safeParse(Object.fromEntries(url.searchParams));
     if (!parsed.success) {
@@ -51,7 +51,7 @@ export async function GET(request: Request) {
     });
 
     await recordUsage(context, "/v1/capabilities", "GET", 200, Date.now() - started);
-    return NextResponse.json({
+    return apiJson(context, {
       object: "list",
       request_id: context.requestId,
       has_more: hasMore,
@@ -83,6 +83,6 @@ export async function GET(request: Request) {
   } catch (error) {
     const { status, code, message } = normalizeApiError(error, context?.requestId);
     await recordUsage(context, "/v1/capabilities", "GET", status, Date.now() - started);
-    return NextResponse.json({ object: "error", request_id: context?.requestId, error: { code, message } }, { status });
+    return apiJson(context, { object: "error", request_id: context?.requestId, error: { code, message } }, { status }, error);
   }
 }
