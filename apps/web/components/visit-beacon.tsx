@@ -18,7 +18,7 @@ export function VisitBeacon() {
     let referrer = "";
     if (first.current && document.referrer) { try { referrer = new URL(document.referrer).origin; } catch { /* Invalid referrer */ } }
     const tag = first.current ? new URLSearchParams(location.search).get("utm_source") : null;
-    const source = tag && /^(chatgpt|claude|perplexity|gemini)(\.com|\.ai|\.google\.com)?$/i.test(tag) ? tag : null;
+    const source = tag && /^(chatgpt|claude|perplexity|gemini|exa)(\.com|\.ai|\.google\.com)?$/i.test(tag) ? tag : null;
     first.current = false;
     // keepalive: provider hand-off pages leave almost at once.
     void fetch("/api/visit", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: pathname, referrer, source }) }).catch(() => undefined);
