@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { pruneApiUsage, rollupApiUsageDay } from "@railor/core";
-import { ensureMigrated } from "@railor/database";
+import { ensureMigrated, getDb, rateLimitBuckets } from "@railor/database";
+import { lt } from "drizzle-orm";
 import { cronGuard } from "../../../../lib/cron";
 import { pruneVisits } from "../../../../lib/visits";
 
@@ -11,7 +12,8 @@ export const dynamic = "force-dynamic";
  * Daily usage rollup + retention job, meant to be called by an external
  * scheduler (Cloud Scheduler in production). Rolls up
  * yesterday's api_usage into api_usage_daily, then prunes raw rows older
- * than 14 days.
+ * than 14 days, analytics visits older than 180 days, and rate-limit
+ * counters a day after their window closed (the privacy policy promises all three).
  *
  * Requires CRON_SECRET to be set; without it the route refuses to run
  * rather than being an open unauthenticated write endpoint.
@@ -27,8 +29,12 @@ export async function POST(request: Request) {
   const pruned = await pruneApiUsage(14);
 
   const visitsPruned = await pruneVisits();
+  const db = await getDb();
+  const rateLimitsPruned = (
+    await db.delete(rateLimitBuckets).where(lt(rateLimitBuckets.expiresAt, new Date(Date.now() - 86_400_000))).returning({ key: rateLimitBuckets.key })
+  ).length;
 
-  return NextResponse.json({ ok: true, rollup, pruned, visitsPruned });
+  return NextResponse.json({ ok: true, rollup, pruned, visitsPruned, rateLimitsPruned });
 }
 
 // Cloud Scheduler calls this with GET and the same bearer secret (see deploy/web/crons.json),

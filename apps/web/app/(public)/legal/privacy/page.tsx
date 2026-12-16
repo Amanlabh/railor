@@ -21,6 +21,17 @@ const COLLECTED: Array<[string, string]> = [
   ["Error monitoring", "When Railor crashes, the error message and the page path are sent to Sentry so we can fix it. Cookies, request headers and request bodies are removed first. Reports travel through Railor's own servers."],
 ];
 
+/** Each period matches a deletion the code runs: see app/api/internal/usage-rollup and lib/oauth-server. */
+const RETENTION: Array<[string, string]> = [
+  ["Account and workspace", "Kept while your account is open. Ask us at anshitraj@railor.xyz to delete it and we remove your account and workspace data within 30 days."],
+  ["API usage", "Each request’s record (key, endpoint, status, time taken) is kept for 14 days, then folded into a daily total per key, which is kept while the key exists."],
+  ["AI assistants and MCP", "Questions asked through Railor’s MCP server (from ChatGPT, Codex, Claude or another assistant) are answered and not stored. Railor keeps only a rate-limit count, keyed by a one-way hash."],
+  ["Rate limits", "Counters keyed by a one-way hash of your IP or email are deleted a day after their time window ends."],
+  ["Sign-in for apps", "Authorization codes are deleted a day after they expire (they last 5 minutes). Access tokens last an hour and refresh tokens 30 days; revoking the app’s key under Developers ends them at once."],
+  ["Analytics", "Visit records are deleted after 180 days."],
+  ["Payments", "Payment and invoice records are kept for as long as tax and accounting law requires."],
+];
+
 export default function PrivacyPage() {
   return (
     <article className="flex max-w-3xl flex-col gap-8">
@@ -55,6 +66,18 @@ export default function PrivacyPage() {
         <p className="text-[14.5px] leading-relaxed text-[var(--color-muted)]">
           Email is sent only for sign-in links, invitations, alerts you configured and messages you send us, through the SMTP provider the operator sets up.
         </p>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-[18px] font-semibold">How long it is kept</h2>
+        <dl className="flex flex-col divide-y divide-[var(--color-line)] overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-line)] bg-[var(--color-surface)]">
+          {RETENTION.map(([term, detail]) => (
+            <div key={term} className="grid gap-1 px-5 py-4 sm:grid-cols-[140px_1fr]">
+              <dt className="text-[14px] font-semibold">{term}</dt>
+              <dd className="text-[13.5px] leading-relaxed text-[var(--color-muted)]">{detail}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
 
       <section className="flex flex-col gap-2.5">
