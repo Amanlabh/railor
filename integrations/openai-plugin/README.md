@@ -4,8 +4,8 @@ The package OpenAI's plugin directory takes (one directory, shared by ChatGPT an
 It points at the same MCP server Claude uses: `https://www.railor.xyz/api/mcp`.
 
 - `.codex-plugin/plugin.json`: listing text, links, icon, review test cases, release notes.
-- `.mcp.json`: the server URL and its auth. `mixed` = tools work anonymously, and signing in
-  to Railor (OAuth with dynamic client registration) raises the rate limits.
+- `.mcp.json`: the server URL and its auth. `none`: every tool works without an account, so
+  reviewers need no credentials. (Railor also supports OAuth; switch to `mixed` only with a ready reviewer account.)
 - `assets/icon.png`: copy of `apps/web/app/icon.png` (512×512).
 
 ## Build the ZIP
