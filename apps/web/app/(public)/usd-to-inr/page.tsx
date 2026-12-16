@@ -10,7 +10,7 @@ import { pageMetadata } from "../../../lib/seo";
 const page = seoPage("usd-to-inr");
 
 // The canonical never carries ?amount=, so the amount buttons below don't create duplicate pages.
-export const metadata: Metadata = pageMetadata({ title: page.title, description: page.description, path: page.path });
+export const metadata: Metadata = pageMetadata({ markdown: true, title: page.title, description: page.description, path: page.path });
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [session, query] = await Promise.all([getSession(), searchParams]);

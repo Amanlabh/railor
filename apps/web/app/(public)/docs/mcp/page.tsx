@@ -6,6 +6,7 @@ import { API_TIERS } from "../../../../lib/plans";
 import { pageMetadata } from "../../../../lib/seo";
 
 export const metadata = pageMetadata({
+  markdown: true,
   title: "MCP Server for Payment & FX Agents",
   description: "Connect AI agents to Railor's live currency price comparisons, stablecoin off-ramps, corridor eligibility and KYC documentation over MCP.",
   path: "/docs/mcp",

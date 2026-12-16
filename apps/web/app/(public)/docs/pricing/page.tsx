@@ -11,6 +11,7 @@ import { INDIA_EXCHANGES } from "../../../../lib/india-exchanges";
 import { pageMetadata } from "../../../../lib/seo";
 
 export const metadata = pageMetadata({
+  markdown: true,
   title: "Pricing, Sources & Provider Coverage",
   description: "How Railor compares account quotes, live public calculators, 240+ published fee schedules and crypto order books with official source verification.",
   path: "/docs/pricing",

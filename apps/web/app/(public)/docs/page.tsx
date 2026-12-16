@@ -8,6 +8,7 @@ import { getOrgTestKey } from "../../../lib/org";
 import { pageMetadata } from "../../../lib/seo";
 
 export const metadata = pageMetadata({
+  markdown: true,
   title: "Documentation",
   description: "Integrate Railor's global corridor eligibility, provider price comparison, API, TypeScript/Python SDKs, MCP server and CLI.",
   path: "/docs",
@@ -35,6 +36,7 @@ export default async function DocsIndex() {
         <a href="/openapi.json">OpenAPI schema</a>
         <a href="/llms.txt">AI index</a>
         <a href="/llms-full.txt">Full text</a>
+        <a href="/markdown/index.md">Markdown library</a>
         <a href="https://pay.railor.xyz/docs">Railor Pay checkout docs</a>
       </nav>
       <AnswerFlow />

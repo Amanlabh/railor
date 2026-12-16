@@ -9,8 +9,10 @@ import { GUIDE_TOPICS, guidesInTopic } from "../../../lib/guides/catalog";
 import { loadGuideDestinations } from "../../../lib/guides/load";
 import { pageMetadata } from "../../../lib/seo";
 import { COUNTRY_PAGE_COUNT } from "../../../lib/coverage-counts";
+import { BUYER_GUIDES } from "../../../lib/buyer-guides";
 
 export const metadata = pageMetadata({
+  markdown: true,
   title: "Money Transfer Guides: Rates, Fees & Bank Details",
   description: `Plain-language guides to sending money abroad across ${COUNTRY_PAGE_COUNT} countries, what it really costs and which bank details you need, each with a live comparison.`,
   path: "/guides",
@@ -34,6 +36,19 @@ export default async function GuidesPage() {
           <Link href="/guides/countries" className={styles.moreLink}>View all countries<ArrowRight size={16} aria-hidden /></Link>
         </section>
       ) : null}
+
+      <section className={styles.block} aria-labelledby="comparison-title">
+        <h2 id="comparison-title">Compare costs and check payouts</h2>
+        <ul className="grid gap-x-8 divide-y divide-[var(--color-line)]">
+          {BUYER_GUIDES.map(page => (
+            <li key={page.path}>
+              <Link href={page.path} className="flex items-center justify-between gap-4 py-4 font-medium hover:underline">
+                {page.h1}<ArrowRight className="shrink-0" size={16} aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       {GUIDE_TOPICS.map((topic) => (
         <section key={topic.id} className={styles.block} aria-labelledby={`${topic.id}-title`}>

@@ -4,6 +4,8 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { and, desc, eq, gt, isNull } from "drizzle-orm";
+import { attribute } from "../aeo/store";
+import { requestIdentityFromHeaders } from "./rate-limit";
 import { appOrigin, safeReturnPath } from "./security";
 import { sharedSessionCookieDomain } from "./admin-host";
 import { MAGIC_LINK_MINUTES } from "./auth-constants";
@@ -110,7 +112,13 @@ export async function findOrCreateUserByEmail(email: string, name?: string | nul
   const normalized = email.trim().toLowerCase();
   let [user] = await db.select().from(users).where(eq(users.email, normalized)).limit(1);
   if (!user) {
-    await db.insert(users).values({ email: normalized, name: name ?? undefined, avatarUrl: avatarUrl ?? undefined }).onConflictDoNothing();
+    const created = await db.insert(users).values({ email: normalized, name: name ?? undefined, avatarUrl: avatarUrl ?? undefined }).onConflictDoNothing().returning({id:users.id});
+    if (created.length) {
+      try {
+        const h=await headers();
+        if (h.get("dnt")!=="1" && h.get("sec-gpc")!=="1") await attribute(requestIdentityFromHeaders(h),h.get("user-agent")??"",null,true);
+      } catch { /* Measurement must never interrupt sign-in. */ }
+    }
     [user] = await db.select().from(users).where(eq(users.email, normalized)).limit(1);
   } else if ((avatarUrl && avatarUrl !== user.avatarUrl && !user.avatarUrl?.startsWith("data:")) || (name && !user.name)) {
     // Signing in with Google or GitHub keeps the photo in step with that account,

@@ -8,7 +8,7 @@ import { seoPage } from "../../../lib/seo-pages";
 
 const page = seoPage("send-money-abroad");
 
-export const metadata: Metadata = pageMetadata({ title: page.title, description: page.description, path: page.path });
+export const metadata: Metadata = pageMetadata({ markdown: true, title: page.title, description: page.description, path: page.path });
 
 export default async function SendMoneyAbroadPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [session, query] = await Promise.all([getSession(), searchParams]);

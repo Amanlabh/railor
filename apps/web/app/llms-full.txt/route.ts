@@ -6,6 +6,7 @@ import { stripGuideMarkup } from "../../lib/guides/schema";
 import { SEO_PAGES } from "../../lib/seo-pages";
 import { NAME_DISAMBIGUATION, SITE_DESCRIPTION, SITE_NAME, absoluteUrl, siteOrigin } from "../../lib/seo";
 import { coverageCountLines } from "../../lib/coverage-count-notes";
+import { PRICING_SUMMARY } from "../../lib/pricing-answers";
 
 /** Full Markdown/plain-text knowledge digest of Railor's guides, corridors, FAQs, and citations for AI search engines. */
 export function GET() {
@@ -22,6 +23,8 @@ export function GET() {
     "",
     `Canonical origin: ${origin}`,
     `Summary index: ${absoluteUrl("/llms.txt")}`,
+    `Markdown library: ${absoluteUrl("/markdown/index.md")}`,
+    `[Pricing](${absoluteUrl("/pricing")}): ${PRICING_SUMMARY}`,
     `Sitemap: ${absoluteUrl("/sitemap.xml")}`,
     "",
     ...coverageCountLines(),

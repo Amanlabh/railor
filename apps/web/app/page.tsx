@@ -31,7 +31,7 @@ import { organizationJsonLd, webApplicationJsonLd, websiteJsonLd } from "../lib/
 
 export const dynamic = "force-dynamic";
 
-export const metadata = pageMetadata({ title: `${SITE_NAME} | ${SITE_TAGLINE}`, absoluteTitle: true, description: SITE_DESCRIPTION, path: "/" });
+export const metadata = pageMetadata({ markdown: true, title: `${SITE_NAME} | ${SITE_TAGLINE}`, absoluteTitle: true, description: SITE_DESCRIPTION, path: "/" });
 
 const PROFILES = new Set(["personal", "freelancer", "business"]);
 

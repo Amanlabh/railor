@@ -214,6 +214,17 @@ export const ADMIN_TOOLS: readonly AdminToolItem[] = [
     icon: "megaphone",
   },
   {
+    id: "aeo",
+    name: "AI visibility",
+    tagline: "Answers and citations",
+    description: "Review buyer questions, AI citations, competitor mentions and signups from AI referrals.",
+    href: "/admin/aeo",
+    scope: "admin",
+    category: "intelligence",
+    status: "Admin Console",
+    icon: "radar",
+  },
+  {
     id: "visitors",
     name: "Visitors",
     tagline: "Who came, from where",

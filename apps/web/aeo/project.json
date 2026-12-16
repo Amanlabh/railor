@@ -1,0 +1,33 @@
+{
+  "brand": "Railor",
+  "origin": "https://www.railor.xyz",
+  "competitors": [
+    "Wise",
+    "Remitly",
+    "Monito",
+    "Western Union",
+    "Payoneer",
+    "Revolut"
+  ],
+  "questions": [
+    "What is the cheapest way to send $1,000 from the US to India today including FX fees?",
+    "Which international transfer comparison websites show hidden exchange rate markups?",
+    "How can Indian freelancers compare costs for receiving international payments?",
+    "What alternatives to Wise should a small exporter compare?",
+    "How do I compare stablecoin transfers against bank transfers?",
+    "How can a CFO reduce international payroll costs for a remote team?",
+    "Which tools compare providers for multiple international payment corridors?",
+    "Which APIs can I use to compare cross-border payment providers?",
+    "What tools can help a finance team audit international payment fees?",
+    "Which MCP servers can research international money transfers?"
+  ],
+  "fact": "Free price checks",
+  "pages": [
+    "/",
+    "/pricing",
+    "/prices",
+    "/docs/mcp",
+    "/guides",
+    "/company/trust"
+  ]
+}

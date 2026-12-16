@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { PageHeader } from "../page-header";
 import { JsonLd } from "../../seo/json-ld";
 import type { SeoPage } from "../../../lib/seo-pages";
+import { markdownPath } from "../../../lib/seo";
 import { breadcrumbJsonLd, faqJsonLd, webPageJsonLd } from "../../../lib/seo-schema";
 
 /** "Lead: rest of the sentence" renders the lead in bold; a plain sentence stays plain. */
@@ -33,6 +34,7 @@ export function SeoLanding({ page, live, after }: { page: SeoPage; live?: ReactN
           <Link href="/" className="hover:text-[var(--color-ink)]">Home</Link>
           <span aria-hidden>/</span>
           <span aria-current="page">{page.eyebrow}</span>
+          <a href={markdownPath(page.path)} type="text/markdown" className="ml-auto underline underline-offset-4">Markdown</a>
         </nav>
         <PageHeader eyebrow={page.eyebrow} title={page.h1}>
           {page.intro.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}

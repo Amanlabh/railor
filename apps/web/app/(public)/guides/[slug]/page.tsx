@@ -11,7 +11,7 @@ import { convertHref } from "../../../../lib/guides/destinations";
 import { guideJsonLd } from "../../../../lib/guides/schema";
 import { JsonLd } from "../../../../components/seo/json-ld";
 import { breadcrumbJsonLd } from "../../../../lib/seo-schema";
-import { siteOrigin } from "../../../../lib/seo";
+import { markdownAlternates, markdownPath, siteOrigin } from "../../../../lib/seo";
 import { ArticleFaq, ArticleSections, ArticleSources } from "../../../../components/marketing/guides/article-body";
 import { GuideCard } from "../../../../components/marketing/guides/guide-card";
 import { WaysToSendSection, WaysToSendSkeleton } from "../../../../components/marketing/guides/ways-section";
@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: Pick<Props, "params">): Promi
   return {
     title: guide.title,
     description: guide.summary,
-    alternates: { canonical: guideHref(guide.slug) },
+    alternates: markdownAlternates(guideHref(guide.slug)),
     openGraph: { title: guide.title, description: guide.summary, type: "article", modifiedTime: guide.updated },
   };
 }
@@ -63,6 +63,7 @@ export default async function GuidePage({ params, searchParams }: Props) {
           <span className={styles.byline}>By Railor</span>
           <span>{guide.live ? "Live ranking" : `${guide.minutes} min read`}</span>
           <span>Facts checked {updated}</span>
+          <a href={markdownPath(guideHref(guide.slug))} type="text/markdown" className="underline underline-offset-4">Markdown</a>
           <span className={styles.byline}><Link href="/docs/pricing">How Railor compares prices</Link></span>
         </p>
       </header>

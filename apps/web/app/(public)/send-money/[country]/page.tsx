@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: { params: Promise<{ country: 
   if (!entry) return { title: "Country not found" };
   const page = buildCountrySeoPage(entry);
   // Canonical never includes ?amount= so amount switches do not create duplicate URLs.
-  return pageMetadata({ title: page.title, description: page.description, path: countrySeoPath(entry.slug) });
+  return pageMetadata({ markdown: true, title: page.title, description: page.description, path: countrySeoPath(entry.slug) });
 }
 
 export default async function CountrySendMoneyPage({

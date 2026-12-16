@@ -41,10 +41,19 @@ interface PageSeo {
   /** An image path or URL for Open Graph. Defaults to the shared Railor card (app/opengraph-image). */
   image?: string;
   noindex?: boolean;
+  markdown?: boolean;
+}
+
+export function markdownPath(path: string): string {
+  return `/markdown${path === "/" ? "/home" : path}.md`;
+}
+
+export function markdownAlternates(path: string) {
+  return { canonical: absoluteUrl(path), types: { "text/markdown": absoluteUrl(markdownPath(path)) } };
 }
 
 /** Title, description, canonical, Open Graph and Twitter tags that always agree with each other. */
-export function pageMetadata({ title, absoluteTitle = false, description, path, type = "website", image, noindex = false }: PageSeo): Metadata {
+export function pageMetadata({ title, absoluteTitle = false, description, path, type = "website", image, noindex = false, markdown = false }: PageSeo): Metadata {
   // A page that sets its own openGraph replaces the inherited one, image included, so the card is named here.
   const ogImage = image ?? "/opengraph-image";
   const twitterImage = image ?? "/twitter-image";
@@ -53,7 +62,7 @@ export function pageMetadata({ title, absoluteTitle = false, description, path, 
   return {
     title: absoluteTitle ? { absolute: title } : title,
     description,
-    alternates: { canonical: url },
+    alternates: markdown && !noindex ? markdownAlternates(path) : { canonical: url },
     ...(noindex ? { robots: { index: false, follow: false } } : {}),
     openGraph: {
       title: shownTitle,

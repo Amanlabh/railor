@@ -6,11 +6,14 @@ import { getEntitlement } from "../../../lib/entitlements";
 import { availableMethods } from "../../../lib/billing/config";
 import { PLAN_PRICES, type PaidPlan, PAID_PLANS } from "../../../lib/plans";
 import { pageMetadata } from "../../../lib/seo";
-import { COUNTRY_PAGE_COUNT } from "../../../lib/coverage-counts";
+import { PRICING_ANSWERS, PRICING_SUMMARY } from "../../../lib/pricing-answers";
+import { JsonLd } from "../../../components/seo/json-ld";
+import { faqJsonLd } from "../../../lib/seo-schema";
 
 export const metadata = pageMetadata({
+  markdown: true,
   title: "Pricing & Plans",
-  description: `Comparing what arrives across ${COUNTRY_PAGE_COUNT} countries is free. Personal is $2.99 a month, Business $49, and API comparisons $0.005 each.`,
+  description: PRICING_SUMMARY,
   path: "/pricing",
 });
 export const dynamic = "force-dynamic";
@@ -31,6 +34,21 @@ export default async function PricingPage() {
         if (!forSale.includes(tier as PaidPlan)) return <button type="button" disabled>Coming soon</button>;
         return <Link href={session ? "/app/upgrade" : "/login?intent=start"}>Get {PLAN_PRICES[tier as PaidPlan].name}</Link>;
       }} />
+      <section className="mx-auto w-full max-w-3xl pb-8">
+        <JsonLd data={faqJsonLd(PRICING_ANSWERS)} />
+        <h2 className="mb-3 text-2xl font-semibold tracking-tight">Pricing questions</h2>
+        {PRICING_ANSWERS.map(({ q, a }) => (
+          <details key={q} className="border-t border-[var(--color-line)] py-4">
+            <summary className="cursor-pointer font-medium">{q}</summary>
+            <p className="pt-2 leading-relaxed text-[var(--color-muted)]">{a}</p>
+          </details>
+        ))}
+        <div className="flex flex-wrap gap-5 pt-4 text-sm underline underline-offset-4">
+          <a href="/markdown/pricing.md" type="text/markdown">Pricing in Markdown</a>
+          <Link href="/docs/api">API limits</Link>
+          <a href="https://pay.railor.xyz/pricing">Railor Pay fees ↗</a>
+        </div>
+      </section>
     </div>
   );
 }

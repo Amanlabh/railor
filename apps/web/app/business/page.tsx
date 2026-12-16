@@ -13,6 +13,7 @@ import { pageMetadata } from "../../lib/seo";
 export const dynamic = "force-dynamic";
 
 export const metadata = pageMetadata({
+  markdown: true,
   title: "Railor for business",
   absoluteTitle: true,
   description: "How businesses use Railor: compare cross-border prices, price payroll, audit payouts, set company rules, and watch competitors with Sunday.",

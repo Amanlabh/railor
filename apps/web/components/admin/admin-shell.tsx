@@ -73,6 +73,7 @@ const NAV_GROUPS: ReadonlyArray<{ label: string; items: readonly NavItem[] }> = 
   {
     label: "Growth & Audit",
     items: [
+      { href: "/admin/aeo", label: "AI visibility", icon: Radar },
       { href: "/admin/visitors", label: "Visitors", icon: ChartColumn },
       { href: "/admin/invites", label: "Sunday invites", icon: MailPlus },
       { href: "/admin/promotions", label: "Promotions", icon: Megaphone },

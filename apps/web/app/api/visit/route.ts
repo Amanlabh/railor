@@ -1,3 +1,5 @@
+import { attribute } from "../../../aeo/store";
+import { referralSource } from "../../../aeo/metrics";
 import { getSession } from "../../../lib/auth";
 import { consumeLimit, requestIdentity } from "../../../lib/rate-limit";
 import { countedPath, isPersonAgent, recordVisit, referrerHost } from "../../../lib/visits";
@@ -15,7 +17,7 @@ export async function POST(request: Request) {
   try {
     const userAgent = (request.headers.get("user-agent") ?? "").slice(0, 400);
     if (!isPersonAgent(userAgent) || request.headers.get("dnt") === "1" || request.headers.get("sec-gpc") === "1") return done();
-    const body = (await request.json()) as { path?: unknown; referrer?: unknown };
+    const body = (await request.json()) as { path?: unknown; referrer?: unknown; source?: unknown };
     const path = countedPath(body.path);
     if (!path) return done();
     const ip = requestIdentity(request);
@@ -23,6 +25,8 @@ export async function POST(request: Request) {
     const session = await getSession().catch(() => null);
     // The operator checking their own site is not a visitor.
     if (session?.user.isAdmin) return done();
+    const engine=referralSource(typeof body.referrer==="string"?body.referrer:"", typeof body.source==="string"?body.source:"");
+    if (engine && !session) await attribute(ip,userAgent,engine).catch(()=>undefined);
     await recordVisit({ ip, userAgent, path, referrer: referrerHost(body.referrer), signedIn: Boolean(session) });
   } catch (error) {
     console.error("visit_not_counted", error instanceof Error ? error.message : error);

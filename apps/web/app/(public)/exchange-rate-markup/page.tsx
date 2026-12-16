@@ -5,7 +5,7 @@ import { pageMetadata } from "../../../lib/seo";
 
 const page = seoPage("exchange-rate-markup");
 
-export const metadata: Metadata = pageMetadata({ title: page.title, description: page.description, path: page.path });
+export const metadata: Metadata = pageMetadata({ markdown: true, title: page.title, description: page.description, path: page.path });
 
 export default function Page() {
   return <SeoLanding page={page} />;

@@ -5,6 +5,7 @@ import { SEO_PAGES } from "../../lib/seo-pages";
 import { NAME_DISAMBIGUATION, SITE_DESCRIPTION, SITE_NAME, absoluteUrl, siteOrigin } from "../../lib/seo";
 import { coverageCountLines } from "../../lib/coverage-count-notes";
 import { CURRENCY_COUNT } from "../../lib/coverage-counts";
+import { PRICING_SUMMARY } from "../../lib/pricing-answers";
 
 export function GET() {
   const origin = siteOrigin();
@@ -28,14 +29,15 @@ export function GET() {
     ...agentGuidanceLines(),
     "",
     "## Primary Tools & Public Pages",
+    `- [Markdown library](${absoluteUrl("/markdown/index.md")}): Public guides, sources, country comparisons and API references, one file per topic.`,
     `- [Live Price Comparison](${absoluteUrl("/prices")}): Compare live bank, remittance app and regional transfer rates across ${COUNTRY_SEO_PAGES.length} countries.`,
-    `- [Stablecoin Cash-Out & On-Ramp](${absoluteUrl("/prices?mode=stablecoin")}): Compare live USDC & USDT payouts across 27 fiat currencies plus multi-chain EURC DEX quotes.`,
+    `- [Stablecoin Cash-Out & On-Ramp](${absoluteUrl("/prices")}?mode=stablecoin): Compare buying and selling USDC and USDT on supported networks. Availability depends on the route.`,
     `- [Market Coverage](${absoluteUrl("/coverage")}): Country-by-country payout and entity onboarding coverage map.`,
     `- [Destination Country Directory](${absoluteUrl("/guides/countries")}): Pick a destination and open its comparison.`,
     `- [Guides Hub](${absoluteUrl("/guides")}): Plain-language transfer guides and live route tables.`,
     `- [Full Knowledge Digest (llms-full.txt)](${absoluteUrl("/llms-full.txt")}): Complete plain-text takeaways, FAQs, verified dates and source citations across all ${GUIDES.length} guides and ${COUNTRY_SEO_PAGES.length} country corridors.`,
     `- [Pricing & Sources Methodology](${absoluteUrl("/docs/pricing")}): How Railor collects, labels and verifies quotes without fabricating missing fees or assuming 1:1 parity.`,
-    `- [Plans & Pricing](${absoluteUrl("/pricing")}): Free comparison plus optional alerts, invoice tracking and API plans.`,
+    `- [Plans & Pricing](${absoluteUrl("/pricing")}): ${PRICING_SUMMARY} [Markdown](${absoluteUrl("/markdown/pricing.md")})`,
     "",
     "## Core SEO Guides & Overviews",
     ...SEO_PAGES.map((p) => `- [${p.title}](${absoluteUrl(p.path)}): ${p.description}`),

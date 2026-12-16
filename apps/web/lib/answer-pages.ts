@@ -1,4 +1,5 @@
 import type { SeoPage } from "./seo-pages";
+import { API_TIERS } from "./plans";
 
 /**
  * Pages that answer one buyer question each, titled the way people ask it, with the
@@ -217,14 +218,14 @@ export const ANSWER_PAGES: readonly SeoPage[] = [
     id: "money-transfer-comparison-api",
     path: "/money-transfer-comparison-api",
     title: "Money Transfer Comparison API: Fees, Rates and Payouts",
-    description: "One request returns providers ranked by what the recipient gets, with fee, rate, source and time. 100 free comparisons a month.",
+    description: "Compare money transfer fees and exchange rates by API. One free request returns ranked payouts, price sources and timestamps. Public price checks need no key.",
     eyebrow: "Comparison API",
     h1: "Is there an API that compares money transfer fees and rates?",
     intro: [
       "Yes. Railor's POST /v1/prices takes two currencies and an amount and returns providers ranked by what the recipient gets, with the fee, the rate, where each number came from and when.",
-      "The free plan includes 100 comparisons a month. The API compares prices; it does not send money.",
+      "Public price checks work without an API key. A free key raises the request limits. Railor compares prices and leaves transfers to your chosen provider.",
     ],
-    updated: REVIEWED,
+    updated: "2026-12-17",
     cta: { label: "Read the API reference", href: "/docs/api", hint: "Create a free account to get a key." },
     sections: [
       {
@@ -267,10 +268,10 @@ for row in response.json()["data"]:
         id: "cost",
         heading: "What it costs",
         items: [
-          "Comparisons: 100 a month on the free plan; beyond a plan's allowance each one is $0.005.",
-          "One named provider: free, 100 a day, with POST /v1/prices/provider.",
-          "Lookups: provider and coverage lookups are free, 1,000 a day.",
-          "Failures: a comparison that fails or finds no price is free.",
+          "API calls are free. Each call counts as one request against your tier.",
+          `Without a key: up to ${API_TIERS.anonymous.perMinute} requests per minute and ${API_TIERS.anonymous.perDay} per day for a regular client.`,
+          `Free key: up to ${API_TIERS.free.perMinute} requests per minute and ${API_TIERS.free.perDay.toLocaleString("en-US")} per day.`,
+          `Business key: up to ${API_TIERS.business.perMinute} requests per minute and ${API_TIERS.business.perDay.toLocaleString("en-US")} per day.`,
         ],
       },
       {

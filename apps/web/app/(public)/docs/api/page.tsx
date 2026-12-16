@@ -7,6 +7,7 @@ import { API_TIERS } from "../../../../lib/plans";
 import { pageMetadata } from "../../../../lib/seo";
 
 export const metadata = pageMetadata({
+  markdown: true,
   title: "API Reference",
   description: "REST endpoints for live currency corridor comparison, provider capability search, eligibility verification and change monitoring.",
   path: "/docs/api",

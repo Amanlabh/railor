@@ -16,6 +16,7 @@ import { COUNTRY_PAGE_COUNT } from "../../../lib/coverage-counts";
 
 export const dynamic = "force-dynamic";
 export const metadata = pageMetadata({
+  markdown: true,
   title: "Compare International Money Transfer & Stablecoin Prices",
   description: `Compare live exchange rates, transfer fees and payout speeds across ${COUNTRY_PAGE_COUNT} countries — live provider calculators, 240+ fee schedules and 32 crypto exchanges.`,
   path: "/prices",

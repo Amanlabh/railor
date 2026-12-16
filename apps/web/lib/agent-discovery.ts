@@ -59,7 +59,7 @@ export function ardManifest() {
         identifier: `urn:air:${ARD_PUBLISHER}:mcp:railor`,
         displayName: "Railor MCP server",
         type: "application/mcp-server-card+json",
-        description: "Read-only MCP server: what arrives through each provider, stablecoin cash-out routes, provider eligibility, requirements and changes, each with its source. Needs an API key or OAuth sign-in.",
+        description: "Read-only MCP server for provider payouts, stablecoin cash-out, eligibility and requirements. Public tools work without a key. API keys and OAuth are supported.",
         version: MCP_SERVER_VERSION,
         capabilities: [...MCP_TOOL_NAMES],
         representativeQueries: [
@@ -74,7 +74,7 @@ export function ardManifest() {
         identifier: `urn:air:${ARD_PUBLISHER}:api:railor`,
         displayName: "Railor REST API",
         type: "application/openapi+json",
-        description: "REST API (beta) for price comparison, provider coverage, eligibility and change monitoring. Needs an API key.",
+        description: "REST API (beta) for price comparison, provider coverage, eligibility and change monitoring. Public comparisons work without a key. Some endpoints require authentication.",
         representativeQueries: [
           "compare international money transfer prices for a currency pair through an API",
           "check which payment providers support a corridor",

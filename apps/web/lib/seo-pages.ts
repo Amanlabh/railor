@@ -1,4 +1,5 @@
 import { ANSWER_PAGES } from "./answer-pages";
+import { BUYER_GUIDES } from "./buyer-guides";
 import type { Faq } from "./seo-schema";
 import { COUNTRY_PAGE_COUNT, CURRENCY_COUNT } from "./coverage-counts";
 
@@ -8,6 +9,10 @@ import { COUNTRY_PAGE_COUNT, CURRENCY_COUNT } from "./coverage-counts";
  * anything that depends on a person's tax or legal position says to check with a professional.
  */
 export type SeoPageId =
+  | "wise-alternatives"
+  | "payroll-cost-comparison"
+  | "audit-transfer-fees"
+  | "stablecoin-vs-bank-transfer"
   | "usd-to-inr"
   | "usd-to-inr-fees"
   | "compare-payment-providers"
@@ -460,6 +465,7 @@ export const SEO_PAGES: readonly SeoPage[] = [
     ],
   },
   ...ANSWER_PAGES,
+  ...BUYER_GUIDES,
 ];
 
 export function seoPage(id: SeoPageId): SeoPage {
