@@ -3,7 +3,8 @@
 # NEXT_PUBLIC_* values are compiled into the browser code, so they are build arguments.
 # Everything secret is given to the running service, never to the image.
 
-FROM node:24-slim AS build
+# Use Google's Docker Hub cache so hosted runners don't depend on Docker Hub login.
+FROM mirror.gcr.io/library/node:24-slim AS build
 WORKDIR /repo
 ENV CI=1 NEXT_TELEMETRY_DISABLED=1
 RUN corepack enable && corepack prepare pnpm@9.12.0 --activate
@@ -26,7 +27,7 @@ RUN set -e; \
     [ -n "$NEXT_PUBLIC_SENTRY_DSN" ] || unset NEXT_PUBLIC_SENTRY_DSN; \
     DATABASE_URL= RAILOR_STANDALONE=1 NODE_OPTIONS=--max-old-space-size=6144 pnpm --filter @railor/web build
 
-FROM node:24-slim
+FROM mirror.gcr.io/library/node:24-slim
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=8080 HOSTNAME=0.0.0.0 SNAPSHOT_DIR=/tmp/snapshots
 COPY --from=build --chown=node:node /repo/apps/web/.next/standalone ./
