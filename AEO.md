@@ -1,6 +1,6 @@
 # Railor answer visibility
 
-Open [AI visibility](https://admin.railor.xyz/aeo) as an operator. This measures monitored answers, independently observed referrals and optional CDN exports. It does not claim to see conversations in consumer apps.
+Open [AI visibility](https://www.railor.xyz/admin/aeo) as an operator. This measures monitored answers, independently observed referrals and optional CDN exports. It does not claim to see conversations in consumer apps.
 
 ## First run
 
